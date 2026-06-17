@@ -1,0 +1,436 @@
+/* Дополнительные стили для вашего приложения */
+/* src/App.css */
+:root {
+  /* Резервные цвета, если переменные Telegram недоступны */
+  --fallback-bg-color: #ffffff;
+  --fallback-text-color: #000000;
+  --fallback-hint-color: #707579;
+  --fallback-link-color: #2481cc;
+  --fallback-button-color: #2481cc;
+  --fallback-button-text-color: #ffffff;
+  --fallback-secondary-bg-color: #f5f5f5;
+}
+
+/* Фиксация layout */
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.app-layout {
+  width: 100%;
+  min-height: 100vh;
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+  overflow-x: hidden;
+}
+
+/* Убираем заливку у контентных блоков */
+.content {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  padding: 50px 16px;
+}
+
+.site-layout-content {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+  padding: 24px 16px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Шапка */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 12px;
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color)) !important;
+  box-shadow: none !important;
+  border: none !important;
+  box-sizing: border-box;
+  min-height: 56px;
+}
+
+/* Адаптивные стили для header */
+@media (max-width: 480px) {
+  .header {
+    padding: 0 8px;
+    min-height: 52px;
+  }
+  
+  .header .logo span {
+    font-size: 1.1rem !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .header {
+    padding: 0 24px;
+    min-height: 64px;
+  }
+  
+  .header .logo span {
+    font-size: 1.3rem !important;
+  }
+}
+
+/* Логотип */
+.logo {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: var(--tg-theme-text-color, var(--fallback-text-color));
+}
+
+/* Подвал */
+.footer {
+  text-align: center;
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+  color: var(--tg-theme-text-color, var(--fallback-text-color));
+  padding: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Убираем стандартную рамку у Ant Design Card */
+.ant-card {
+  border: none !important;
+  box-shadow: none !important;
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color)) !important;
+  margin: 8px 0;
+  width: 100%;
+  text-align: left;
+}
+
+.ant-card-head {
+  min-height: auto !important;
+  padding: 16px !important;
+}
+
+.ant-card-head-title {
+  text-align: left;
+  white-space: normal !important;
+  word-break: break-word !important;
+  padding: 0 !important;
+  line-height: 1.4 !important;
+}
+
+.ant-card-body {
+  padding: 16px !important;
+  color: var(--tg-theme-hint-color, var(--fallback-hint-color)) !important;
+}
+
+/* FAQ-блок */
+.faq-section {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+  padding: 20px 16px;
+  margin-top: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px 8px 0 0;
+}
+
+/* Основной контент */
+.content {
+  padding: 50px 20px;
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+}
+
+.site-layout-content {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+  padding: 24px;
+  width: 100%;
+}
+
+/* Подвал */
+.footer {
+  text-align: center;
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color));
+}
+
+.custom-input input::placeholder {
+  color: var(--tg-theme-hint-color, var(--fallback-hint-color)) !important;
+}
+
+.custom-dropdown {
+  background-color: var(--tg-theme-bg-color, var(--fallback-bg-color)) !important;
+}
+
+/* Отдельно стилизуем пункты меню в Header */
+.header .ant-menu {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color)) !important;
+}
+
+/* Цвет текста пунктов меню */
+.header .ant-menu-item {
+  color: var(--tg-theme-text-color, var(--fallback-text-color)) !important;
+  font-weight: 500;
+}
+
+/* При наведении */
+.header .ant-menu-item:hover {
+  color: var(--tg-theme-link-color, var(--fallback-link-color)) !important;
+}
+
+/* Активный пункт меню */
+.header .ant-menu-item.ant-menu-item-selected {
+  color: var(--tg-theme-link-color, var(--fallback-link-color)) !important;
+}
+
+/* Стили для карточек FAQ */
+.ant-card {
+  margin: 8px 0;
+  width: 100%;
+  text-align: left;
+}
+
+.ant-card-head {
+  min-height: auto !important;
+  padding: 16px !important;
+}
+
+.ant-card-head-title {
+  text-align: left;
+  white-space: normal !important;
+  word-break: break-word !important;
+  padding: 0 !important;
+  line-height: 1.4 !important;
+}
+
+.ant-card-body {
+  padding: 16px !important;
+  color: var(--tg-theme-hint-color, var(--fallback-hint-color)) !important;
+}
+
+/* Стили для кнопок */
+/* .ant-btn {
+  background: var(--tg-theme-button-color, var(--fallback-button-color)) !important;
+  color: var(--tg-theme-button-text-color, var(--fallback-button-text-color)) !important;
+}
+
+.ant-btn:hover {
+  background: var(--tg-theme-button-color, var(--fallback-button-color)) !important;
+  opacity: 0.9;
+} */
+
+/* Стили для инпута */
+.ant-input {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color)) !important;
+  color: var(--tg-theme-text-color, var(--fallback-text-color)) !important;
+  border-color: var(--tg-theme-hint-color, var(--fallback-hint-color)) !important;
+}
+
+/* Стили для выпадающего меню Dropdown в стиле Telegram */
+.ant-dropdown-menu {
+  background: var(--tg-theme-secondary-bg-color, var(--fallback-secondary-bg-color)) !important;
+}
+
+.ant-dropdown-menu-item {
+  color: var(--tg-theme-text-color, var(--fallback-text-color)) !important;
+}
+
+.ant-dropdown-menu-item:hover {
+  background: var(--tg-theme-secondary-bg-color, var(--fallback-bg-color)) !important;
+  color: var(--tg-theme-link-color, var(--fallback-link-color)) !important;
+}
+
+/* Дополнительные стили для обычной веб-страницы */
+@media (min-width: 768px) {
+  .app-layout {
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  
+  .content {
+    padding: 50px 24px;
+  }
+  
+  .site-layout-content {
+    padding: 24px;
+  }
+  
+  .faq-section {
+    padding: 40px 24px;
+  }
+  
+  .footer {
+    padding: 24px;
+  }
+  
+  .ant-card-head {
+    padding: 24px !important;
+  }
+  
+  .ant-card-body {
+    padding: 24px !important;
+  }
+}
+
+@media (min-width: 1200px) {
+  .app-layout {
+    max-width: 1200px;
+  }
+  
+  .content {
+    padding: 50px 40px;
+  }
+  
+  .site-layout-content {
+    padding: 32px;
+  }
+}
+
+/* Адаптивные стили для контента */
+.ant-row {
+  margin: 0 !important;
+  width: 100% !important;
+}
+
+.ant-col {
+  padding: 0 8px !important;
+}
+
+/* Адаптивные отступы для карточек */
+.ant-card {
+  margin: 8px 0;
+  width: 100%;
+}
+
+/* Адаптивные стили для FAQ секции */
+.faq-section {
+  padding: 20px 16px;
+  margin-top: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Адаптивные стили для подвала */
+.footer {
+  padding: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Медиа-запросы для разных размеров экрана */
+@media (min-width: 768px) {
+  .ant-card-head {
+    padding: 24px !important;
+  }
+  
+  .ant-card-body {
+    padding: 24px !important;
+  }
+}
+
+/* Исправление для Ant Design компонентов */
+.ant-input-group {
+  width: 100%;
+}
+
+.ant-input {
+  width: 100%;
+}
+
+.ant-btn {
+  white-space: nowrap;
+}
+
+/* Исправление для дропдауна */
+.ant-dropdown {
+  max-width: 100%;
+}
+
+.ant-dropdown-menu {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* Стили для модального окна */
+.ant-modal-content {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color)) !important;
+  color: var(--tg-theme-text-color, var(--fallback-text-color)) !important;
+}
+
+.ant-modal-header {
+  background: var(--tg-theme-bg-color, var(--fallback-bg-color)) !important;
+  border-bottom: 1px solid var(--tg-theme-hint-color, var(--fallback-hint-color)) !important;
+}
+
+.ant-modal-title {
+  color: var(--tg-theme-text-color, var(--fallback-text-color)) !important;
+}
+
+.ant-modal-close {
+  color: var(--tg-theme-text-color, var(--fallback-text-color)) !important;
+}
+
+.ant-modal-body {
+  color: var(--tg-theme-text-color, var(--fallback-text-color)) !important;
+}
+
+.ant-modal-footer {
+  border-top: 1px solid var(--tg-theme-hint-color, var(--fallback-hint-color)) !important;
+}
+
+/* Стили для ссылки подписки в футере */
+.footer .ant-typography-link {
+  color: var(--tg-theme-link-color, var(--fallback-link-color)) !important;
+}
+
+.footer .ant-typography-link:hover {
+  opacity: 0.8;
+}
+
+/* Telegram theme Skeleton */
+.ant-skeleton,
+.ant-skeleton-content {
+  background: var(--tg-theme-secondary-bg-color, #f0f0f0) !important;
+}
+
+.ant-skeleton .ant-skeleton-title,
+.ant-skeleton .ant-skeleton-paragraph > li,
+.ant-skeleton .ant-skeleton-avatar,
+.ant-skeleton .ant-skeleton-input,
+.ant-skeleton .ant-skeleton-button {
+  background: var(--tg-theme-hint-color, #d9d9d9) !important;
+  border-radius: 6px;
+}
+
+/* Анимация для премиум индикатора ускоренной загрузки */
+@keyframes pulse {
+  0% {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15), 0 0 0 0 var(--tg-theme-button-color);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15), 0 0 0 8px rgba(36, 129, 204, 0.3);
+    opacity: 0.9;
+  }
+  100% {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15), 0 0 0 0 var(--tg-theme-button-color);
+    opacity: 1;
+  }
+}
+
+.premium-loading-indicator {
+  position: relative;
+}
+
+.premium-loading-indicator::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  background: linear-gradient(45deg, var(--tg-theme-button-color), var(--tg-theme-link-color));
+  border-radius: 14px;
+  z-index: -1;
+  opacity: 0.6;
+}
+

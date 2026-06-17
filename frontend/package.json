@@ -1,0 +1,131 @@
+{
+  "name": "storycheck-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "StoryCheck — React Telegram Mini App for anonymous Instagram story viewing.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/storycheck.git"
+  },
+  "dependencies": {
+    "@lingui/core": "^5.3.0",
+    "@lingui/macro": "^5.3.0",
+    "@lingui/react": "^5.3.0",
+    "@sentry/react": "^7.101.1",
+    "@sentry/tracing": "^7.101.1",
+    "@stripe/react-stripe-js": "^3.7.0",
+    "@stripe/stripe-js": "^7.4.0",
+    "@testing-library/dom": "^9.3.3",
+    "@testing-library/jest-dom": "^5.17.0",
+    "@testing-library/react": "^14.1.2",
+    "@testing-library/user-event": "^13.5.0",
+    "@ton/core": "^0.61.0",
+    "@ton/crypto": "^3.3.0",
+    "@tonconnect/ui": "^2.2.0",
+    "@tonconnect/ui-react": "^2.2.0",
+    "antd": "^5.12.5",
+    "buffer": "^6.0.3",
+    "compression": "^1.7.4",
+    "express": "^4.18.2",
+    "helmet": "^7.1.0",
+    "http-proxy-middleware": "^2.0.6",
+    "i18next": "^23.7.11",
+    "mammoth": "^1.9.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-helmet-async": "^1.3.0",
+    "react-i18next": "^13.2.2",
+    "react-router-dom": "^6.20.0",
+    "react-scripts": "^5.0.1",
+    "web-vitals": "^2.1.4"
+  },
+  "scripts": {
+    "start": "craco start",
+    "build": "craco build",
+    "build:docker": "cross-env NODE_OPTIONS='--max-old-space-size=4096' craco build && npm run generate-sitemap",
+    "build:docker-light": "cross-env NODE_OPTIONS='--max-old-space-size=4096' GENERATE_SOURCEMAP=false craco build",
+    "postbuild": "npm run generate-sitemap",
+    "postbuild:with-snap": "npm run generate-sitemap && react-snap",
+    "test": "craco test",
+    "eject": "react-scripts eject",
+    "optimize-images": "node scripts/optimize-images.js",
+    "generate-sitemap": "node scripts/generate-sitemap.js",
+    "analyze": "source-map-explorer 'build/static/js/*.js'",
+    "lighthouse": "lighthouse http://localhost:3000 --view",
+    "webpagetest": "webpagetest http://localhost:3000",
+    "load-test": "k6 run scripts/load-test.js",
+    "server": "node scripts/setup-caching.js"
+  },
+  "_comment": "For production backend IP geolocation, install: pip install geoip2 and download MaxMind GeoLite2 database",
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "devDependencies": {
+    "@craco/craco": "^7.1.0",
+    "@lingui/babel-plugin-lingui-macro": "^5.3.0",
+    "assert": "^2.1.0",
+    "critical": "^4.0.1",
+    "cross-env": "^7.0.3",
+    "crypto-browserify": "^3.12.1",
+    "cssnano": "^6.0.3",
+    "https-browserify": "^1.0.0",
+    "k6": "^0.0.0",
+    "lighthouse": "^11.3.0",
+    "os-browserify": "^0.3.0",
+    "process": "^0.11.10",
+    "react-snap": "^1.23.0",
+    "sharp": "^0.33.2",
+    "source-map-explorer": "^2.5.3",
+    "stream-browserify": "^3.0.0",
+    "stream-http": "^3.2.0",
+    "typescript": "4.9.5",
+    "url": "^0.11.4",
+    "util": "^0.12.5",
+    "webpagetest": "^0.4.0"
+  },
+  "reactSnap": {
+    "include": [
+      "/",
+      "/contacts"
+    ],
+    "skipThirdPartyRequests": true,
+    "cacheAjaxRequests": false,
+    "preloadImages": true,
+    "minifyHtml": {
+      "collapseWhitespace": true,
+      "removeComments": true
+    },
+    "puppeteerArgs": [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-accelerated-2d-canvas",
+      "--no-first-run",
+      "--no-zygote",
+      "--disable-gpu"
+    ],
+    "puppeteerIgnoreHTTPSErrors": true,
+    "inlineCss": false,
+    "sourceMaps": false,
+    "fixWebpackChunksIssue": false,
+    "removeBlobs": true,
+    "fixInsertRule": true,
+    "asyncScriptTags": true
+  }
+}

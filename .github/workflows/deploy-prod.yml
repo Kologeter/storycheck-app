@@ -1,0 +1,129 @@
+name: Deploy to Production (NEW-INSTA-API)
+
+on:
+  push:
+    branches: [ NEW-INSTA-API ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up SSH
+        uses: webfactory/ssh-agent@v0.8.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Create backend .env.prod from secrets
+        run: |
+          cat > backend.env.prod <<'ENVEOF'
+          HOST=${{ secrets.DB_HOST }}
+          PORT=${{ secrets.DB_PORT }}
+          USER=${{ secrets.DB_USER }}
+          PASSWORD=${{ secrets.DB_PASSWORD }}
+          DATABASE=${{ secrets.DB_NAME }}
+          
+          # Postgres service configuration (used by docker-compose postgres)
+          POSTGRES_USER=${{ secrets.DB_USER }}
+          POSTGRES_PASSWORD=${{ secrets.DB_PASSWORD }}
+          POSTGRES_DB=${{ secrets.DB_NAME }}
+
+          REDIS_URL=${{ secrets.REDIS_URL }}
+          REDIS_PORT=${{ secrets.REDIS_PORT }}
+          REDIS_DB=${{ secrets.REDIS_DB }}
+          REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
+          
+          API_TOKEN=${{ secrets.API_TOKEN }}
+          
+          ENVIRONMENT=production
+          LOG_LEVEL=INFO
+          ENVEOF
+
+      - name: Create compose .env (root) for build args
+        run: |
+          cat > compose.env <<'ENVEOF'
+          REACT_APP_SITE=${{ secrets.REACT_APP_SITE }}
+          REACT_APP_STRIPE_PUBLISHABLE_KEY=${{ secrets.REACT_APP_STRIPE_PUBLISHABLE_KEY }}
+          REACT_APP_ENV=production
+          REACT_APP_TG_ANALYTICS_TOKEN=${{ secrets.REACT_APP_TG_ANALYTICS_TOKEN }}
+          REACT_APP_TG_ANALYTICS_API_TOKEN=${{ secrets.REACT_APP_TG_ANALYTICS_API_TOKEN }}
+          REACT_APP_TG_ANALYTICS_APP_NAME=StoryCheck
+          
+          # Also expose DB_* so compose can map them to backend HOST/PORT/USER/PASSWORD/DATABASE
+          DB_HOST=${{ secrets.DB_HOST }}
+          DB_PORT=${{ secrets.DB_PORT }}
+          DB_USER=${{ secrets.DB_USER }}
+          DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          DB_NAME=${{ secrets.DB_NAME }}
+          # Redis password used by compose (healthcheck and ACL)
+          REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
+          ENVEOF
+
+      - name: Upload env files to server (temp paths)
+        env:
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          scp -o StrictHostKeyChecking=no backend.env.prod $SERVER_USER@$SERVER_HOST:/tmp/backend.env.prod
+          scp -o StrictHostKeyChecking=no compose.env $SERVER_USER@$SERVER_HOST:/tmp/compose.env
+
+      - name: Sync repository to server (tar over ssh)
+        env:
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          SSH_OPTS='-o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ServerAliveCountMax=240'
+          EXCLUDES=(--exclude .git --exclude node_modules --exclude '.github/workflows')
+          mkdir -p dist
+          tar czf - "${EXCLUDES[@]}" . | ssh $SSH_OPTS $SERVER_USER@$SERVER_HOST 'mkdir -p /root/storycheck && tar xzf - -C /root/storycheck'
+
+      - name: Deploy to server (place envs, compose up)
+        env:
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=240 $SERVER_USER@$SERVER_HOST '
+            set -euo pipefail
+            DEPLOY_DIR="/root/storycheck"
+            echo "Using DEPLOY_DIR=$DEPLOY_DIR"
+            mkdir -p "$DEPLOY_DIR"
+            cd "$DEPLOY_DIR"
+            mv /tmp/backend.env.prod backend/.env.prod
+            mv /tmp/compose.env .env
+            # Ensure external reverse-proxy network exists
+            docker network inspect reverse-proxy >/dev/null 2>&1 || docker network create reverse-proxy
+            docker compose -f docker-compose.prod.yml down --remove-orphans || true
+            # Clean up old containers/images/networks
+            docker system prune -f || true
+            export DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0
+            docker compose -f docker-compose.prod.yml build --pull --no-cache --progress plain
+            docker compose -f docker-compose.prod.yml up -d
+          '
+
+      - name: Check deployment status
+        env:
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          ssh $SERVER_USER@$SERVER_HOST '
+            cd /root/storycheck && \
+            docker compose -f docker-compose.prod.yml ps
+          '
+
+      - name: Verify deployment
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          # Ждем 60 секунд для полного запуска контейнеров
+          sleep 60
+          # Проверяем доступность фронтенда
+          curl -f http://$SERVER_HOST:6000 || exit 1
+

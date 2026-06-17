@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- Essential Meta Tags -->
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+
+  <!-- Performance hints -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css?family=Roboto:400,700&display=swap" />
+  <link href="https://fonts.googleapis.com/css?family=Roboto:400,700&display=swap"
+        rel="stylesheet" />
+
+  <!-- Inline Critical CSS -->
+  <style>
+    body { margin: 0; font-family: 'Roboto', sans-serif; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 1rem; background: #fff; }
+    .logo { height: 40px; }
+    input, button { font-size: 1rem; }
+  </style>
+
+  <!-- 11. Telegram Web App SDK: загрузка с CDN, deferred -->
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+  
+  <!-- Buffer polyfill for TON Connect -->
+  <script>
+    if (typeof global === 'undefined') {
+      window.global = window;
+    }
+  </script>
+  <script src="https://unpkg.com/buffer@6.0.3/index.js"></script>
+  <script>
+    window.Buffer = buffer.Buffer;
+  </script>
+</head>
+<body>
+  <!-- React root -->
+  <div id="root"></div>
+
+  <!-- Yandex.RTB -->
+  <div id="yandex_rtb_R-A-15074965-1"></div>
+  <script>
+    window.yaContextCb = window.yaContextCb || [];
+    window.yaContextCb.push(() => {
+      if (typeof Ya !== 'undefined' && Ya.Context && Ya.Context.AdvManager) {
+        Ya.Context.AdvManager.render({
+          blockId: "R-A-15074965-1",
+          renderTo: "yandex_rtb_R-A-15074965-1"
+        });
+      }
+    });
+  </script>
+  <!-- React will inject the bundled scripts here during build -->
+
+</body>
+</html>

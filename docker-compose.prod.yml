@@ -1,0 +1,135 @@
+services:
+  app:
+    build: ./backend
+    env_file:
+      - ./backend/.env.prod
+    environment:
+      - HOST=${DB_HOST}
+      - PORT=${DB_PORT}
+      - USER=${DB_USER}
+      - PASSWORD=${DB_PASSWORD}
+      - DATABASE=${DB_NAME}
+      # REDIS_URL / CELERY_* берем из env-файла (см. ниже)
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5001", "--log-level", "debug"]
+    ports:
+      - "5001:5001"
+    restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+      - reverse-proxy
+
+  celery:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.prod
+    environment:
+      - HOST=${DB_HOST}
+      - PORT=${DB_PORT}
+      - USER=${DB_USER}
+      - PASSWORD=${DB_PASSWORD}
+      - DATABASE=${DB_NAME}
+      # REDIS_URL / CELERY_* берем из env-файла
+    command: ["celery", "-A", "tasks", "worker", "--loglevel=DEBUG", "--concurrency=1"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+
+  celery-beat:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.prod
+    environment:
+      - HOST=${DB_HOST}
+      - PORT=${DB_PORT}
+      - USER=${DB_USER}
+      - PASSWORD=${DB_PASSWORD}
+      - DATABASE=${DB_NAME}
+      # REDIS_URL / CELERY_* берем из env-файла
+    command: ["celery", "-A", "tasks", "beat", "--loglevel=DEBUG"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.prod          # тут REDIS_PASSWORD
+    volumes:
+      - redis-data:/data
+    command:
+      - sh
+      - -lc
+      - >
+        redis-server --appendonly yes --protected-mode yes &
+        pid=$!;
+        for i in $(seq 1 30); do redis-cli ping >/dev/null 2>&1 && break; sleep 0.5; done;
+        redis-cli ACL SETUSER default on ">$${REDIS_PASSWORD}" ~* &* +@all || true;
+        wait $pid
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - default
+
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.prod          # POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - default
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        REACT_APP_SITE: ${REACT_APP_SITE}
+        REACT_APP_STRIPE_PUBLISHABLE_KEY: ${REACT_APP_STRIPE_PUBLISHABLE_KEY}
+        REACT_APP_ENV: ${REACT_APP_ENV}
+        REACT_APP_TG_ANALYTICS_TOKEN: ${REACT_APP_TG_ANALYTICS_TOKEN}
+        REACT_APP_TG_ANALYTICS_API_TOKEN: ${REACT_APP_TG_ANALYTICS_API_TOKEN}
+        REACT_APP_TG_ANALYTICS_APP_NAME: ${REACT_APP_TG_ANALYTICS_APP_NAME}
+        REACT_APP_BOT_URL: ${REACT_APP_BOT_URL}
+        REACT_APP_SUPPORT_EMAIL: ${REACT_APP_SUPPORT_EMAIL}
+        REACT_APP_SUPPORT_TELEGRAM: ${REACT_APP_SUPPORT_TELEGRAM}
+    restart: always
+    ports:
+      - "6000:6000"
+    depends_on:
+      - app
+    networks:
+      - default
+      - reverse-proxy
+
+volumes:
+  redis-data:
+  pg-data:
+
+networks:
+  reverse-proxy:
+    external: true

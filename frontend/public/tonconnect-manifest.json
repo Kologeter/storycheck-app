@@ -1,0 +1,18 @@
+{
+    "url": "https://example.com",
+    "name": "Story Check",
+    "iconUrl": "https://example.com/android-chrome-192x192.png",
+    "termsOfUseUrl": "https://example.com/terms",
+    "privacyPolicyUrl": "https://example.com/privacy",
+    "bridge": [
+        {
+            "type": "sse",
+            "url": "https://bridge.tonapi.io/bridge"
+        },
+        {
+            "type": "js",
+            "key": "tonconnect"
+        }
+    ],
+    "platforms": ["ios", "android", "chrome", "firefox", "macos", "windows", "linux"]
+} 

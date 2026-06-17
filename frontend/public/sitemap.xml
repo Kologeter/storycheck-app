@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://example.com/</loc>
+    <lastmod>2026-06-17</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://example.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://example.com/?lang=es" />
+    <xhtml:link rel="alternate" hreflang="it" href="https://example.com/?lang=it" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://example.com/?lang=ar" />
+  </url>
+  <url>
+    <loc>https://example.com/contacts</loc>
+    <lastmod>2026-06-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/contacts?lang=en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://example.com/contacts" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://example.com/contacts?lang=es" />
+    <xhtml:link rel="alternate" hreflang="it" href="https://example.com/contacts?lang=it" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://example.com/contacts?lang=ar" />
+  </url>
+  <url>
+    <loc>https://example.com/terms</loc>
+    <lastmod>2026-06-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/terms?lang=en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://example.com/terms" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://example.com/terms?lang=es" />
+    <xhtml:link rel="alternate" hreflang="it" href="https://example.com/terms?lang=it" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://example.com/terms?lang=ar" />
+  </url>
+  <url>
+    <loc>https://example.com/privacy</loc>
+    <lastmod>2026-06-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/privacy?lang=en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://example.com/privacy" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://example.com/privacy?lang=es" />
+    <xhtml:link rel="alternate" hreflang="it" href="https://example.com/privacy?lang=it" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://example.com/privacy?lang=ar" />
+  </url>
+  <url>
+    <loc>https://example.com/success</loc>
+    <lastmod>2026-06-17</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/success?lang=en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://example.com/success" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://example.com/success?lang=es" />
+    <xhtml:link rel="alternate" hreflang="it" href="https://example.com/success?lang=it" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://example.com/success?lang=ar" />
+  </url>
+  <url>
+    <loc>https://example.com/payment</loc>
+    <lastmod>2026-06-17</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/payment?lang=en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://example.com/payment" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://example.com/payment?lang=es" />
+    <xhtml:link rel="alternate" hreflang="it" href="https://example.com/payment?lang=it" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://example.com/payment?lang=ar" />
+  </url>
+</urlset>

@@ -1,0 +1,405 @@
+{
+  "header": {
+    "logo": "Visualizzatore di Storie",
+    "menu": {
+      "favorites": "Preferiti"
+    }
+  },
+  "home": {
+    "title": "Visualizzatore di Storie di Instagram",
+    "inputPlaceholder": "Nome utente IG o link",
+    "searchButton": "Cerca",
+    "agreement": "Utilizzando il servizio, accetti i nostri <terms>Termini di Servizio</terms> e <privacy>Informativa sulla privacy</privacy>.",
+    "freeService": "Questo è un servizio gratuito. Non conserviamo alcun dato."
+  },
+  "notify": "Notifica di nuove storie",
+  "notifyMessages": {
+    "subscriptionStopped": "Il tuo abbonamento è stato interrotto dopo il periodo pagato",
+    "buySubscription": "È richiesto un abbonamento per le notifiche",
+    "buySubscriptionAction": "Acquista abbonamento",
+    "subscriptionStoppedTitle": "Abbonamento Interrotto",
+    "subscriptionRequiredTitle": "Velocizza il Caricamento delle Storie",
+    "speedUpLoading": "Velocizza il Caricamento delle Storie",
+    "speedLoadingActive": "Caricamento Accelerato",
+    "premiumActive": "Premium Attivo",
+    "subscriptionStoppedDescription": "Il tuo abbonamento è stato interrotto. Non riceverai più notifiche sulle nuove storie.",
+    "buySubscriptionDescription": "Ottieni un abbonamento Premium per accelerare la consegna di nuove storie e godere di un caricamento istantaneo dei dati.",
+    "trialActiveTitle": "Notifiche di Prova Attivate!",
+    "trialActiveDescription": "Ottime notizie! Il tuo servizio di notifiche di prova è stato attivato con successo. Ora riceverai aggiornamenti quando vengono pubblicate nuove storie.",
+    "trialActiveNote": "Goditi il tuo periodo di prova! Quando scadrà, potrai acquistare un abbonamento per continuare a ricevere notifiche.",
+    "understood": "Capito",
+    "close": "Chiudi"
+  },
+  "recentSearch": {
+    "title": "Utenti cercati di recente",
+    "noData": "Nessun dato"
+  },
+  "userProfile": {
+    "posts": "post",
+    "followers": "seguaci",
+    "following": "seguiti",
+    "highlightsTitle": "Dettagli degli Highlights",
+    "videoNotSupported": "Il tuo browser non supporta il video.",
+    "moreButton": "Altro"
+  },
+  "userStories": {
+    "title": "Storie",
+    "videoNotSupported": "Il tuo browser non supporta il video.",
+    "ago":"indietro",
+    "download": "Scarica",
+    "downloadPremium": "Scarica 🔒",
+    "premiumFeature": "Funzione Premium: Scarica storie direttamente in Telegram",
+    "premiumFeatureRequired": "È richiesto l'abbonamento Premium per scaricare"
+  },
+  "faq": {
+    "title": "FAQ di StoryCheck",
+    "items": [
+      {
+        "question": "Che cos'è Instagram Story Viewer?",
+        "answer": "È uno strumento che ti permette di visualizzare e scaricare le storie di Instagram da account pubblici."
+      },
+      {
+        "question": "È legale usare StoryCheck?",
+        "answer": "Ricorda che i diritti delle foto e dei video appartengono ai rispettivi proprietari."
+      },
+      {
+        "question": "Questa web-app è sicura?",
+        "answer": "Sì, è completamente sicura! StoryCheck garantisce la privacy delle tue informazioni utilizzando la crittografia SSL per proteggere i tuoi dati."
+      },
+      {
+        "question": "StoryCheck è davvero anonimo?",
+        "answer": "Sì, puoi visualizzare le storie senza informare il creatore del contenuto."
+      }
+    ]
+  },
+  "contacts": {
+    "title": "Contatti",
+    "main": "Contatti principali",
+    "phone": "+0 (000) 000-00-00",
+    "phoneLabel": "Telefono:",
+    "email": "support@example.com",
+    "emailLabel": "Email:",
+    "telegram": "https://t.me/your_support",
+    "telegramLabel": "Telegram:",
+    "supportTitle": "Supporto tecnico",
+    "supportBot": "Vai al Bot Telegram",
+    "companyTitle": "Dettagli azienda"
+  },
+  "footer": {
+    "copyright": "© 2025 StoryViewer. Tutti i diritti riservati.",
+    "privacyPolicy": "Informativa sulla Privacy",
+    "languages": "Inglese, Tedesco, Olandese, Danese, Finlandese, Svedese, Irlandese, Spagnolo, Italiano, Lussemburghese, Norvegese, Francese",
+    "subscription": "Abbonamento",
+    "services": {
+      "title": "Servizi e Prezzi",
+      "freeServices": "Servizi gratuiti:",
+      "freeList": "• Visualizza Storie Instagram\n• Visualizza Highlights Instagram\n• Visualizzazione anonima",
+      "paidServices": "Servizi a pagamento:",
+      "paidList": "• Notifiche nuove Storie - 90₽/mese\n• Supporto premium"
+    },
+    "company": {
+      "title": "Dettagli Azienda",
+      "name": "Your Company",
+      "inn": "P.IVA: 000000000000"
+    },
+    "terms": {
+      "title": "Termini di Servizio",
+      "delivery": "I servizi vengono forniti istantaneamente tramite bot Telegram",
+      "refund": "Rimborsi disponibili entro 3 giorni",
+      "support": "Supporto tecnico: support@example.com",
+      "publicOffer": "Offerta Pubblica"
+    }
+  },
+  "links": {
+    "termsOfService": "Termini di Servizio",
+    "privacyPolicy": "Privacy Policy"
+  },
+  "subscription": {
+    "title": "Abbonamento",
+    "description": "Abbonati alle storie. Ricevi le storie degli utenti direttamente in telegram per soli 500 rubli",
+    "close": "Chiudi",
+    "buy": "Comprare",
+    "goToBot": "Vai al Bot Telegram",
+    "premium": {
+      "title": "Premium",
+      "subtitle": "Ottieni accesso a tutte le funzioni per soli €2.99",
+      "mainTitle": "Non perdere mai più le storie importanti!",
+      "mainSubtitle": "Notifiche istantanee + visualizzazione illimitata",
+      "featuresTitle": "Cosa ottieni con Premium:",
+      "duration": "30 giorni",
+      "subscriptionText": "Abbonamento di 30 giorni",
+      "features": {
+        "notifications": {
+          "title": "Notifiche istantanee",
+          "description": "Ricevi notifiche sulle nuove Stories in tempo reale"
+        },
+        "anonymity": {
+          "title": "100% anonimato",
+          "description": "Visualizza le storie completamente in incognito"
+        },
+        "download": {
+          "title": "Salvataggio contenuti",
+          "description": "Scarica Stories e Highlights in alta qualità"
+        },
+        "speedLoading": {
+          "title": "Caricamento accelerato delle storie",
+          "description": "Caricamento e visualizzazione istantanea delle storie senza attesa"
+        },
+        "priority": {
+          "title": "Visualizzazione prioritaria delle storie",
+          "description": "Accedi alle storie per primo, senza attese"
+        },
+        "support": {
+          "title": "Supporto premium",
+          "description": "Supporto tecnico prioritario 24/7"
+        }
+      },
+      "social": {
+        "title": "Oltre 10,000+ utenti soddisfatti",
+        "testimonial": "\"Finalmente posso non perdere più le Stories importanti! Molto comodo ricevere notifiche direttamente su Telegram.\" — Anna K."
+      },
+      "pricing": {
+        "oldPrice": "€5.99",
+        "newPrice": "€2.99",
+        "discount": "50% di sconto solo oggi!",
+        "period": "per 30 giorni"
+      },
+      "guarantees": {
+        "instant": "Attivazione istantanea",
+        "secure": "100% sicuro",
+        "refund": "Rimborso 3 giorni"
+      },
+      "buyButton": "Ottieni Premium per €2.99",
+      "processing": "Elaborazione pagamento...",
+      "footer": "L'accesso verrà attivato automaticamente entro 1-2 minuti dal pagamento"
+    }
+  },
+  "telegramModal": {
+    "title": "Attenzione",
+    "description": "Per ricevere notifiche sulle nuove storie, vai al nostro Bot Telegram.",
+    "close": "Chiudi",
+    "goToBot": "Vai al Bot Telegram"
+  },
+  "downloadModal": {
+    "title": "Funzione Premium Richiesta",
+    "subtitle": "Sblocca i Download delle Storie!",
+    "description": "Per scaricare le storie direttamente sul tuo dispositivo, hai bisogno di un abbonamento Premium.",
+    "benefitsTitle": "Cosa ottieni con Premium:",
+    "benefit1": "Scarica storie e highlights in alta qualità",
+    "benefit2": "Notifiche istantanee su nuove storie",
+    "benefit3": "Visualizzazione 100% anonima",
+    "benefit4": "Accesso prioritario e caricamento più veloce",
+    "benefit5": "Supporto Premium 24/7",
+    "priceInfo": "A partire da €2.99 per 30 giorni",
+    "guarantees": "Attivazione istantanea • 100% sicuro • Rimborso 3 giorni",
+    "activationInfo": "L'accesso verrà attivato automaticamente entro 1-2 minuti dal pagamento",
+    "close": "Chiudi",
+    "subscribeBuy": "Ottieni Premium"
+  },
+  "stripe": {
+    "payNow": "Paga Ora",
+    "cardNumber": "Numero Carta",
+    "expiryDate": "MM/AA",
+    "cvc": "CVC",
+    "paymentMethod": "Metodo di Pagamento",
+    "securePayment": "Pagamento Sicuro via Stripe",
+    "processing": "Elaborazione...",
+    "error": "Errore nel pagamento. Riprova.",
+    "success": "Pagamento riuscito!"
+  },
+  "tonconnect": {
+    "connectWallet": "Connetti Portafoglio TON",
+    "connectFirst": "Connetti prima il portafoglio",
+    "payWithTon": "Paga con TON",
+    "securePayment": "Pagamento sicuro via blockchain TON",
+    "processing": "Elaborazione transazione...",
+    "verifying": "Verifica transazione...",
+    "error": "Transazione fallita. Riprova.",
+    "success": "Pagamento riuscito!",
+    "walletRequired": "Connetti prima il tuo portafoglio TON",
+    "insufficientFunds": "Saldo TON insufficiente",
+    "transactionCancelled": "Transazione annullata dall'utente",
+    "transactionTimeout": "Timeout verifica transazione",
+    "description": "Paga con il tuo portafoglio TON per transazioni istantanee e sicure"
+  },
+  "telegramStars": {
+    "payWithStars": "Paga con Telegram Stars",
+    "payNow": "Paga Ora",
+    "processing": "Elaborazione...",
+    "success": "Pagamento riuscito!",
+    "cancelled": "Pagamento annullato",
+    "failed": "Pagamento fallito",
+    "error": "Errore di pagamento. Riprova.",
+    "insufficientStars": "Telegram Stars insufficienti",
+    "notAvailable": "Telegram Stars non disponibile",
+    "webAppRequired": "Richiesta Telegram WebApp",
+    "webAppRequiredDescription": "Questo metodo di pagamento è disponibile solo nell'app Telegram",
+    "webAppNotAvailable": "Telegram WebApp non disponibile",
+    "createInvoiceError": "Errore nella creazione della fattura",
+    "starsAmountNotAvailable": "Quantità di Stars non ricevuta dal server",
+    "subscriptionTitle": "Abbonamento Story Check",
+    "subscriptionDescription": "Accesso premium a Story Check",
+    "description": "Paga con Telegram Stars per transazioni rapide e sicure",
+    "securePayment": "Pagamento sicuro via Telegram"
+  },
+  "paymentMethods": {
+    "title": "Scegli Metodo di Pagamento",
+    "robokassa": "Carte bancarie",
+    "stripe": "Carte Internazionali",
+    "tonconnect": "Portafoglio TON",
+    "telegramStars": "Telegram Stars",
+    "recommended": "Consigliato per la tua regione",
+    "crypto": "Criptovaluta",
+    "instant": "Pagamento Istantaneo"
+  },
+  "termsOfUse": "Termini di Utilizzo",
+  "Subscription": "Abbonamento",
+  "locale_ru": "Русский",
+  "locale_en": "English",
+  "locale_es": "Español",
+  "locale_it": "Italiano",
+  "locale_ar": "عربي",
+  "error": {
+    "enterUsername": "Per favore, inserisci un nome utente",
+    "fetchData": "Errore nel recupero dei dati. Per favore, riprova.",
+    "noData": "Nessun dato",
+    "telegramWebAppNotFound": "Telegram WebApp non trovato",
+    "userNotFoundInTelegram": "Utente non trovato nei dati di Telegram",
+    "requestError": "Errore di richiesta",
+    "receivedDetails": "Dettagli ricevuti",
+    "errorFetchingRecentUsers": "Errore nel recupero degli utenti recenti:",
+    "offerLoadError": "Errore nel caricamento dell'offerta. Per favore, riprova più tardi."
+  },
+  "success": {
+    "dataLoaded": "Dati caricati con successo"
+  },
+  "notFound": {
+    "title": "404 - Pagina non trovata | StoryCheck",
+    "description": "La pagina che stai cercando non esiste. Prova a visualizzare le storie di Instagram in modo anonimo con StoryCheck.",
+    "header": "404",
+    "subheader": "Pagina non trovata",
+    "message": "La pagina che stai cercando non esiste.",
+    "button": "Vai alla homepage"
+  },
+  "meta": {
+    "robots": "index, follow"
+  },
+  "premiumFeatures": "✨ Funzioni Premium: notifiche istantanee, visualizzazione anonima, download dei contenuti, caricamento accelerato delle storie, visualizzazione prioritaria delle storie",
+  "termsModal": {
+    "title": "Termini di Utilizzo",
+    "section1Title": "1. Disposizioni Generali",
+    "section1_1": "1.1. Questi Termini di Utilizzo regolano il rapporto tra l'utente e il servizio StoryCheck.",
+    "section1_2": "1.2. Utilizzando il servizio, confermi il tuo accordo con questi termini.",
+    "section2Title": "2. Utilizzo del Servizio",
+    "section2_1": "2.1. Il servizio fornisce la possibilità di visualizzare storie aperte e highlights da Instagram.",
+    "section2_2": "2.2. Non memorizziamo alcun dato personale ad eccezione dell'identificatore Telegram per garantire il funzionamento delle notifiche.",
+    "section3Title": "3. Limitazioni",
+    "section3_1": "3.1. È vietato utilizzare il servizio per violare i diritti di terzi.",
+    "section3_2": "3.2. Non siamo responsabili dell'uso dei contenuti ottenuti attraverso il nostro servizio."
+  },
+  "privacyModal": {
+    "title": "Informativa sulla Privacy",
+    "section1Title": "1. Dati Raccolti",
+    "section1_1": "1.1. Raccogliamo la quantità minima di dati necessari per il funzionamento del servizio.",
+    "section1_2": "1.2. Per gli utenti Telegram, salviamo l'ID utente per la funzionalità di notifica.",
+    "section2Title": "2. Utilizzo dei Dati",
+    "section2_1": "2.1. I dati vengono utilizzati esclusivamente per garantire il funzionamento del servizio.",
+    "section2_2": "2.2. Non trasferiamo i tuoi dati a terzi.",
+    "section3Title": "3. Sicurezza",
+    "section3_1": "3.1. Utilizziamo la crittografia SSL per proteggere i dati trasmessi.",
+    "section3_2": "3.2. Il nostro servizio è completamente anonimo, non tracciamo la tua attività."
+  },
+  "offerModal": {
+    "title": "Offerta Pubblica"
+  },
+  "termsPage": {
+    "title": "Termini di Servizio - StoryCheck",
+    "description": "Termini di Servizio, politica di rimborso e cancellazione per StoryCheck",
+    "mainTitle": "Termini di Servizio",
+    "sections": {
+      "generalProvisions": {
+        "title": "1. Disposizioni Generali",
+        "content": "Questi Termini di Servizio (di seguito denominati \"Termini\") regolano il rapporto tra il Fornitore di Servizi (proprietario di https://example.com, di seguito denominato \"Fornitore\") e qualsiasi persona fisica o giuridica registrata e/o che effettua un ordine sul sito web (di seguito denominato \"Cliente\") in relazione alla fornitura di servizi (di seguito denominati \"Servizi\") e (se applicabile) alla fornitura di beni digitali o fisici (di seguito denominati \"Beni\").\n\nL'accettazione di questi Termini avviene mediante la registrazione sul sito web e/o l'invio di un ordine per Servizi o Beni, nonché mediante il pagamento. Al completamento di queste azioni, si considera concluso un contratto (di seguito denominato \"Accordo\") tra il Cliente e il Fornitore.\n\nTutti i termini utilizzati in questi Termini sono interpretati in conformità con le leggi della Federazione Russa e la sezione delle definizioni dell'offerta pubblica pubblicata sul sito web.\n\nQuesti Termini sono un'offerta ufficiale del Fornitore e rimangono in vigore fino a quando non vengono modificati o revocati dal Fornitore. Le modifiche si applicano ai nuovi Clienti dal momento della loro pubblicazione sul sito web. Per gli Accordi esistenti, le modifiche non si applicano a meno che non sia specificato diversamente."
+      },
+      "servicesDescription": {
+        "title": "Descrizione e Prezzi dei Servizi",
+        "freeServicesTitle": "Servizi Gratuiti:",
+        "freeServicesList": [
+          "Visualizzazione di Storie pubbliche di Instagram",
+          "Visualizzazione di Highlights pubblici di Instagram",
+          "Visualizzazione anonima dei contenuti",
+          "Supporto tecnico di base"
+        ],
+        "paidServicesTitle": "Servizi a Pagamento:",
+        "paidServicesList": [
+          "Notifiche su nuove Storie",
+          "Cronologia estesa delle storie",
+          "Supporto tecnico premium"
+        ],
+        "pricingTitle": "Prezzi dei Servizi:",
+        "pricingList": [
+          "Servizi gratuiti: gratuiti",
+          "Servizi a pagamento: a partire da $1.99"
+        ]
+      },
+      "orderPlacement": {
+        "title": "3. Effettuazione degli Ordini e Consegna dei Servizi",
+        "content": "- Registrazione e creazione dell'account (se necessario).\n- Effettuazione dell'ordine: selezione di un piano o servizio una tantum, compilazione del modulo, invio dell'ordine per il pagamento.\n- Pagamento: i prezzi sono indicati sul sito web, il pagamento è senza contanti (carta bancaria, pagamenti elettronici, criptovaluta, ecc.).\n- Consegna del servizio: dopo il pagamento, viene concesso l'accesso all'opzione/piano, la funzionalità viene attivata automaticamente entro 1-5 minuti.\n- Utilizzo dei dati ricevuti: solo per uso personale, il trasferimento a terzi è vietato."
+      },
+      "rightsObligations": {
+        "title": "4. Diritti e Obblighi delle Parti",
+        "content": "- Fornitore: concede l'accesso alla funzionalità, garantisce la sicurezza dei dati, risolve problemi tecnici, notifica cambiamenti importanti.\n- Cliente: fornisce dati accurati, paga per i servizi, non utilizza il servizio per scopi illegali, non distribuisce le informazioni ricevute.\n- Per ulteriori dettagli, consultare il testo completo sul sito web."
+      },
+      "pricing": {
+        "title": "5. Prezzi dei Servizi e Procedura di Pagamento",
+        "content": "- I prezzi sono indicati sul sito web nella sezione \"Prezzi\".\n- Il pagamento è senza contanti (carta, sistemi di pagamento elettronico, criptovaluta).\n- Dopo il pagamento, l'accesso viene concesso automaticamente.\n- Per le fatture, inviare una richiesta a support@example.com."
+      },
+      "delivery": {
+        "title": "6. Consegna di Beni e Contenuti Digitali",
+        "content": "- I beni fisici (se presenti) vengono consegnati tramite corriere/posta, i termini e i costi sono sul sito web.\n- I contenuti digitali vengono forniti online, l'accesso viene concesso dopo il pagamento."
+      },
+      "refund": {
+        "title": "7. Politica di Rimborso e Cancellazione",
+        "content": "- I rimborsi per servizi non utilizzati sono possibili entro 14 giorni se il servizio non è stato avviato.\n- Per l'utilizzo parziale, viene effettuato un rimborso proporzionale al periodo non utilizzato.\n- Per richiedere un rimborso, inviare un'email a support@example.com con il motivo, il numero d'ordine e i dettagli del rimborso.\n- I rimborsi per beni fisici sono in conformità con la legge russa sulla protezione dei consumatori.\n- Per ulteriori dettagli, consultare il testo completo sul sito web."
+      },
+      "liability": {
+        "title": "8. Responsabilità, Forza Maggiore, Riservatezza, Disposizioni Finali",
+        "content": "- La responsabilità delle parti è regolata dalla legge russa e dai termini del sito web.\n- La forza maggiore esonera dalla responsabilità in caso di circostanze straordinarie.\n- Tutti i dati personali vengono elaborati in conformità con la legge russa (Legge Federale n. 152-FZ \"Sui Dati Personali\").\n- Tutte le controversie vengono risolte secondo la legge russa.\n- Contatto del Fornitore: support@example.com, +0 (000) 000-00-00"
+      },
+      "fullText": {
+        "content": "Il testo completo dei termini, compresi tutti i dettagli sui rimborsi, cancellazioni, forza maggiore, elaborazione dei dati personali e responsabilità, è disponibile su https://example.com/terms."
+      }
+    }
+  },
+  "successPage": {
+    "title": "Pagamento Riuscito | StoryCheck Premium",
+    "description": "Il tuo pagamento è stato elaborato con successo. Il tuo abbonamento Premium è ora attivo.",
+    "heading": "Pagamento Riuscito!",
+    "message": "Grazie per il tuo acquisto! Il tuo abbonamento Premium è stato attivato con successo.",
+    "activationInfo": "Le tue funzioni Premium sono ora disponibili. Puoi iniziare subito a utilizzare tutti i vantaggi.",
+    "backToHome": "Torna alla Home",
+    "openTelegram": "Apri Bot Telegram",
+    "supportInfo": "Se hai domande o hai bisogno di aiuto,",
+    "contactSupport": "contatta il nostro team di supporto",
+    "returnText": "Puoi tornare alla",
+    "homePage": "pagina principale",
+    "orCheckAccount": "o controllare il tuo account per le funzioni attivate."
+  },
+  "failPage": {
+    "title": "Pagamento Fallito | StoryCheck",
+    "description": "Sfortunatamente, il pagamento è fallito. Riprova o contatta il supporto.",
+    "heading": "Pagamento Fallito",
+    "message": "Sfortunatamente, si è verificato un errore durante l'elaborazione del tuo pagamento. Nessun denaro è stato addebitato dal tuo account.",
+    "possibleReasons": "Possibili motivi:",
+    "reason1": "Fondi insufficienti sulla carta",
+    "reason2": "Problemi di connessione internet",
+    "reason3": "Errore della banca o del sistema di pagamento",
+    "reason4": "Limite della carta superato",
+    "tryAgain": "Riprova",
+    "backToHome": "Torna alla Home",
+    "supportInfo": "Hai bisogno di aiuto?",
+    "contactSupport": "Contattaci",
+    "helpTitle": "Hai problemi con il pagamento?",
+    "telegramSupport": "Ricevi aiuto su Telegram"
+  }
+}
