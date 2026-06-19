@@ -61,3 +61,31 @@ async def test_get_missing_payment_returns_none():
 async def test_update_missing_payment_returns_false():
     await _cleanup()
     assert await payment_repo.update_telegram_stars_payment_status(PID, "success") is False
+
+
+@pytest.mark.asyncio
+async def test_by_user_statistics_and_delete():
+    await _cleanup()
+    try:
+        await payment_repo.save_telegram_stars_payment(PID, 12345, 100, 1.99, "USD")
+        await payment_repo.update_telegram_stars_payment_status(PID, "success")
+
+        by_user = await payment_repo.get_telegram_stars_payments_by_user(12345)
+        assert any(p["payment_id"] == PID for p in by_user)
+
+        stats = await payment_repo.get_telegram_stars_payment_statistics(days=30)
+        # Global window stats: our success payment must be counted among the totals.
+        assert stats["total_payments"] >= 1
+        assert stats["successful_payments"] >= 1
+        assert stats["total_stars"] >= 100
+
+        assert await payment_repo.delete_telegram_stars_payment(PID) is True
+        assert await payment_repo.get_telegram_stars_payment(PID) is None
+    finally:
+        await _cleanup()
+
+
+@pytest.mark.asyncio
+async def test_delete_missing_payment_returns_false():
+    await _cleanup()
+    assert await payment_repo.delete_telegram_stars_payment(PID) is False

@@ -7,11 +7,11 @@ on the shared engine, unchanged. db_com.py re-exports them.
 # Legacy-style ORM (Column attributes, not Mapped[]): mypy mistypes instance attribute
 # assignment/return as the Column descriptor. Disable those codes here until models migrate
 # to SQLAlchemy 2.0 typed Mapped[] (tracked follow-up).
-# mypy: disable-error-code="assignment, return-value"
+# mypy: disable-error-code="assignment, return-value, operator"
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
@@ -360,3 +360,166 @@ async def get_ton_transactions_by_user(user_id: int, limit: int = 10):
     except Exception as e:
         logger.error(f"Ошибка при получении TON транзакций пользователя {user_id}: {e}")
         return []
+
+
+# ── Telegram Stars payment queries (TelegramStarsPayment table) ──
+
+
+async def get_telegram_stars_payments_by_user(user_id: int, limit: int = 10) -> list:
+    """
+    Получает список платежей Telegram Stars для пользователя.
+    Возвращает список словарей с данными платежей, отсортированный по дате создания (новые первыми).
+    """
+    async with AsyncSession(engine) as session:
+        try:
+            result = await session.execute(
+                select(TelegramStarsPayment)
+                .where(TelegramStarsPayment.user_id == user_id)
+                .order_by(TelegramStarsPayment.created_at.desc())
+                .limit(limit)
+            )
+            payments = result.scalars().all()
+
+            payment_list = []
+            for payment in payments:
+                payment_list.append(
+                    {
+                        "id": payment.id,
+                        "payment_id": payment.payment_id,
+                        "user_id": payment.user_id,
+                        "stars_amount": payment.stars_amount,
+                        "original_price": payment.original_price,
+                        "original_currency": payment.original_currency,
+                        "status": payment.status,
+                        "invoice_payload": payment.invoice_payload,
+                        "telegram_charge_id": payment.telegram_charge_id,
+                        "provider_charge_id": payment.provider_charge_id,
+                        "created_at": payment.created_at,
+                        "updated_at": payment.updated_at,
+                    }
+                )
+
+            logger.debug(
+                f"Найдено {len(payment_list)} Telegram Stars платежей для пользователя {user_id}"
+            )
+            return payment_list
+
+        except Exception as e:
+            logger.error(
+                f"Ошибка получения Telegram Stars платежей для пользователя {user_id}: {e}"
+            )
+            return []
+
+
+async def get_telegram_stars_payment_statistics(days: int = 30) -> dict:
+    """
+    Получает статистику по платежам Telegram Stars за указанное количество дней.
+    Возвращает словарь со статистикой.
+    """
+    async with AsyncSession(engine) as session:
+        try:
+            start_date = datetime.utcnow() - timedelta(days=days)
+
+            # Общее количество платежей
+            total_result = await session.execute(
+                select(func.count(TelegramStarsPayment.id)).where(
+                    TelegramStarsPayment.created_at >= start_date
+                )
+            )
+            total_payments = total_result.scalar()
+
+            # Успешные платежи
+            success_result = await session.execute(
+                select(func.count(TelegramStarsPayment.id)).where(
+                    TelegramStarsPayment.created_at >= start_date,
+                    TelegramStarsPayment.status == "success",
+                )
+            )
+            successful_payments = success_result.scalar()
+
+            # Общая сумма в Stars
+            stars_result = await session.execute(
+                select(func.sum(TelegramStarsPayment.stars_amount)).where(
+                    TelegramStarsPayment.created_at >= start_date,
+                    TelegramStarsPayment.status == "success",
+                )
+            )
+            total_stars = stars_result.scalar() or 0
+
+            # Общая сумма в оригинальной валюте
+            amount_result = await session.execute(
+                select(func.sum(TelegramStarsPayment.original_price)).where(
+                    TelegramStarsPayment.created_at >= start_date,
+                    TelegramStarsPayment.status == "success",
+                )
+            )
+            total_amount = amount_result.scalar() or 0.0
+
+            # Уникальные пользователи
+            users_result = await session.execute(
+                select(func.count(func.distinct(TelegramStarsPayment.user_id))).where(
+                    TelegramStarsPayment.created_at >= start_date,
+                    TelegramStarsPayment.status == "success",
+                )
+            )
+            unique_users = users_result.scalar()
+
+            return {
+                "period_days": days,
+                "total_payments": total_payments,
+                "successful_payments": successful_payments,
+                "failed_payments": total_payments - successful_payments,
+                "success_rate": (successful_payments / total_payments * 100)
+                if total_payments > 0
+                else 0,
+                "total_stars": total_stars,
+                "total_amount": total_amount,
+                "unique_users": unique_users,
+                "average_amount_per_payment": (total_amount / successful_payments)
+                if successful_payments > 0
+                else 0,
+            }
+
+        except Exception as e:
+            logger.error(f"Ошибка получения статистики Telegram Stars платежей: {e}")
+            return {
+                "period_days": days,
+                "total_payments": 0,
+                "successful_payments": 0,
+                "failed_payments": 0,
+                "success_rate": 0,
+                "total_stars": 0,
+                "total_amount": 0.0,
+                "unique_users": 0,
+                "average_amount_per_payment": 0.0,
+            }
+
+
+async def delete_telegram_stars_payment(payment_id: str) -> bool:
+    """
+    Удаляет платеж Telegram Stars по payment_id.
+    Используйте с осторожностью! Обычно платежи не удаляются, а только меняется их статус.
+    Возвращает True при успехе, False при ошибке.
+    """
+    logger.warning(f"Попытка удаления Telegram Stars платежа {payment_id}")
+
+    async with AsyncSession(engine) as session:
+        try:
+            result = await session.execute(
+                select(TelegramStarsPayment).where(TelegramStarsPayment.payment_id == payment_id)
+            )
+            payment = result.scalars().first()
+
+            if payment:
+                await session.delete(payment)
+                await session.commit()
+                logger.warning(f"Telegram Stars платеж {payment_id} удален")
+                return True
+            else:
+                logger.warning(f"Telegram Stars платеж с ID {payment_id} не найден для удаления")
+                return False
+
+        except Exception as e:
+            logger.error(f"Ошибка удаления Telegram Stars платежа {payment_id}: {e}")
+            await session.rollback()
+            return False
