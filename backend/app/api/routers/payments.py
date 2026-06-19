@@ -1076,3 +1076,220 @@ async def check_ton_transaction_status(request: Request):
     except Exception as e:
         logger.error(f"Ошибка при проверке статуса TON транзакции: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.get("/api/payment/telegram-stars/result")
+async def telegram_stars_payment_result(payment_id: str | None = None, user_id: int | None = None):
+    """
+    Возвращает результат платежа Telegram Stars для отображения на фронтенде.
+    Аналогично result URL в Robokassa.
+    """
+    try:
+        # Проверяем параметры
+        if not payment_id and not user_id:
+            raise HTTPException(status_code=400, detail="Required parameter payment_id or user_id")
+
+        payment = None
+
+        # Ищем платеж по payment_id
+        if payment_id:
+            payment = await get_telegram_stars_payment(payment_id)
+
+        # Если не найден по payment_id, ищем последний платеж пользователя
+        if not payment and user_id:
+            payments = await get_telegram_stars_payments_by_user(user_id, limit=1)
+            if payments:
+                payment = payments[0]
+
+        if not payment:
+            return {"success": False, "error": "Payment not found", "message": "Платеж не найден"}
+
+        # Получаем информацию о пользователе
+        user = await select_user(payment["user_id"])
+
+        # Формируем ответ в зависимости от статуса платежа
+        if payment["status"] == "success":
+            subscription_info = ""
+            if user and user.subscription:
+                subscription_info = f" до {user.subscription.strftime('%Y-%m-%d %H:%M')} UTC"
+
+            return {
+                "success": True,
+                "status": "success",
+                "payment_id": payment["payment_id"],
+                "user_id": payment["user_id"],
+                "stars_amount": payment["stars_amount"],
+                "original_price": payment["original_price"],
+                "original_currency": payment["original_currency"],
+                "telegram_charge_id": payment["telegram_charge_id"],
+                "created_at": payment["created_at"].isoformat() if payment["created_at"] else None,
+                "message": f"⭐ Платеж успешно обработан! Подписка активирована{subscription_info}",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+        elif payment["status"] == "pending":
+            return {
+                "success": True,
+                "status": "pending",
+                "payment_id": payment["payment_id"],
+                "user_id": payment["user_id"],
+                "stars_amount": payment["stars_amount"],
+                "message": "⏳ Платеж в обработке. Ожидайте подтверждения.",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+        elif payment["status"] == "failed":
+            return {
+                "success": False,
+                "status": "failed",
+                "payment_id": payment["payment_id"],
+                "user_id": payment["user_id"],
+                "stars_amount": payment["stars_amount"],
+                "message": "❌ Платеж отклонен. Попробуйте еще раз или обратитесь в поддержку.",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+        else:
+            return {
+                "success": False,
+                "status": payment["status"],
+                "payment_id": payment["payment_id"],
+                "message": f"Неизвестный статус платежа: {payment['status']}",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Ошибка получения результата Telegram Stars платежа: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.post("/api/payment/telegram-stars/result")
+async def telegram_stars_payment_result_post(request: Request):
+    """
+    POST версия endpoint для результата платежа Telegram Stars.
+    Принимает payment_id или user_id в теле запроса.
+    """
+    try:
+        data = await request.json()
+        payment_id = data.get("payment_id")
+        user_id = data.get("user_id")
+
+        # Проверяем параметры
+        if not payment_id and not user_id:
+            raise HTTPException(status_code=400, detail="Required parameter payment_id or user_id")
+
+        # Конвертируем user_id в int если он передан как строка
+        if user_id:
+            user_id = int(user_id)
+
+        payment = None
+
+        # Ищем платеж по payment_id
+        if payment_id:
+            payment = await get_telegram_stars_payment(payment_id)
+
+        # Если не найден по payment_id, ищем последний платеж пользователя
+        if not payment and user_id:
+            payments = await get_telegram_stars_payments_by_user(user_id, limit=1)
+            if payments:
+                payment = payments[0]
+
+        if not payment:
+            return {"success": False, "error": "Payment not found", "message": "Платеж не найден"}
+
+        # Получаем информацию о пользователе
+        user = await select_user(payment["user_id"])
+
+        # Формируем ответ в зависимости от статуса платежа
+        if payment["status"] == "success":
+            subscription_info = ""
+            if user and user.subscription:
+                subscription_info = f" до {user.subscription.strftime('%Y-%m-%d %H:%M')} UTC"
+
+            return {
+                "success": True,
+                "status": "success",
+                "payment_id": payment["payment_id"],
+                "user_id": payment["user_id"],
+                "stars_amount": payment["stars_amount"],
+                "original_price": payment["original_price"],
+                "original_currency": payment["original_currency"],
+                "telegram_charge_id": payment["telegram_charge_id"],
+                "created_at": payment["created_at"].isoformat() if payment["created_at"] else None,
+                "message": f"⭐ Платеж успешно обработан! Подписка активирована{subscription_info}",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+        elif payment["status"] == "pending":
+            return {
+                "success": True,
+                "status": "pending",
+                "payment_id": payment["payment_id"],
+                "user_id": payment["user_id"],
+                "stars_amount": payment["stars_amount"],
+                "message": "⏳ Платеж в обработке. Ожидайте подтверждения.",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+        elif payment["status"] == "failed":
+            return {
+                "success": False,
+                "status": "failed",
+                "payment_id": payment["payment_id"],
+                "user_id": payment["user_id"],
+                "stars_amount": payment["stars_amount"],
+                "message": "❌ Платеж отклонен. Попробуйте еще раз или обратитесь в поддержку.",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+        else:
+            return {
+                "success": False,
+                "status": payment["status"],
+                "payment_id": payment["payment_id"],
+                "message": f"Неизвестный статус платежа: {payment['status']}",
+                "subscription_active": bool(
+                    user and user.subscription and user.subscription > datetime.utcnow()
+                )
+                if user
+                else False,
+            }
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        logger.error(f"Ошибка валидации данных в результате Telegram Stars платежа: {e}")
+        raise HTTPException(status_code=400, detail="Invalid data format")
+    except Exception as e:
+        logger.error(f"Ошибка получения результата Telegram Stars платежа (POST): {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")

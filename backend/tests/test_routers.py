@@ -107,6 +107,11 @@ def test_ton_routes_validate_body(client):
     assert client.post("/api/ton-transaction-status", json={}).status_code == 422
 
 
+def test_stars_result_requires_params(client):
+    """payments router mounted: the stars result route requires payment_id or user_id (400)."""
+    assert client.get("/api/payment/telegram-stars/result").status_code == 400
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):
