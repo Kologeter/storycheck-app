@@ -5,7 +5,14 @@ main.py slice.
 """
 
 from app.schemas.invoice import InvoiceItem, InvoiceRequest, InvoiceResponse
-from app.schemas.user import DetailUser, GetUser, InitData, NotifyData
+from app.schemas.user import (
+    DetailUser,
+    GetUser,
+    InitData,
+    LanguageRequest,
+    NotifyData,
+    UserPriceRequest,
+)
 
 __all__ = [
     "DetailUser",
@@ -14,5 +21,7 @@ __all__ = [
     "InvoiceItem",
     "InvoiceRequest",
     "InvoiceResponse",
+    "LanguageRequest",
     "NotifyData",
+    "UserPriceRequest",
 ]

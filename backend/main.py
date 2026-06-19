@@ -442,33 +442,9 @@ class CreateTonPayment(BaseModel):
         return v.lower()
 
 
-# Модель для запроса цены по языку (устаревшая)
-class LanguageRequest(BaseModel):
-    language_code: str
-
-    class Config:
-        schema_extra = {"example": {"language_code": "ru"}}
-
-    # Валидация language_code
-    @validator("language_code")
-    def validate_language_code(cls, v):
-        if not v or not v.strip():
-            raise ValueError("language_code cannot be empty")
-        # Допустимые языки
-        allowed_languages = ["ru", "en", "es", "de", "fr", "it", "pt-br", "tr", "uz", "ar", "uk"]
-        if v.lower().strip() not in allowed_languages:
-            # Не выбрасываем ошибку, просто предупреждаем - будет использован английский по умолчанию
-            pass
-        return v.lower().strip()
-
-
-# Модель для запроса цены по IP/пользователю
-class UserPriceRequest(BaseModel):
-    user_id: int
-
-    class Config:
-        schema_extra = {"example": {"user_id": 123456789}}
-
+# LanguageRequest / UserPriceRequest moved to app/schemas/user.py (Phase 1, Slice 4b);
+# still imported here because the price routes (inline below) use them.
+from app.schemas.user import LanguageRequest, UserPriceRequest  # noqa: F401
 
 # WebSocket ConnectionManager moved to app/services/notification_service.py (Phase 1);
 # re-exported so `from main import ConnectionManager, manager` (conftest/tests) keeps working.
