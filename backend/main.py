@@ -93,10 +93,8 @@ from logger_config import logger
 from stars import router as stars_router
 from storynavigationapi import (
     detail_req_to_storynavigation_sync,
-    get_circuit_breaker_status,
     get_stories_with_fallback,
     get_user_highlights_with_profile,
-    reset_circuit_breaker,
 )
 
 
@@ -532,6 +530,12 @@ app = FastAPI(lifespan=on_startup)
 from app.core.metrics import setup_metrics
 
 setup_metrics(app)
+
+# Extracted routers (Phase 1, Slice 11). Routes migrate group by group; the rest stay inline
+# in this module until moved.
+from app.api.routers.diagnostics import router as diagnostics_router
+
+app.include_router(diagnostics_router)
 
 # require_admin moved to app/api/deps.py (Phase 1), imported above.
 
@@ -3709,58 +3713,7 @@ async def activate_subscription_for_ton_payment(user_id: int, amount_usd: float)
         raise
 
 
-@app.get("/api/circuit-breaker-status")
-async def get_circuit_breaker_status_endpoint(username: str = None):
-    """
-    Получает состояние circuit breaker для мониторинга
-
-    Args:
-        username: Опциональное имя пользователя для проверки конкретного circuit breaker
-
-    Returns:
-        dict: Состояние circuit breaker(ов)
-    """
-    try:
-        status = get_circuit_breaker_status(username)
-        return {"success": True, "data": status, "timestamp": time.time()}
-    except Exception as e:
-        logger.error(f"Ошибка при получении статуса circuit breaker: {e}")
-        return {"error": "Failed to get circuit breaker status"}
-
-
-@app.post("/api/reset-circuit-breaker", dependencies=[Depends(require_admin)])
-async def reset_circuit_breaker_endpoint(username: str):
-    """
-    Принудительно сбрасывает circuit breaker для указанного пользователя
-
-    Args:
-        username: Имя пользователя для сброса circuit breaker
-
-    Returns:
-        dict: Результат операции
-    """
-    try:
-        if not username:
-            return {"error": "Username is required"}
-
-        result = reset_circuit_breaker(username)
-
-        if result:
-            return {
-                "success": True,
-                "message": f"Circuit breaker сброшен для {username}",
-                "username": username,
-                "timestamp": time.time(),
-            }
-        else:
-            return {
-                "success": False,
-                "message": f"Circuit breaker не найден для {username}",
-                "username": username,
-            }
-    except Exception as e:
-        logger.error(f"Ошибка при сбросе circuit breaker: {e}")
-        return {"error": "Failed to reset circuit breaker"}
+# circuit-breaker routes moved to app/api/routers/diagnostics.py (Phase 1, Slice 11).
 
 
 @app.post("/api/gethighlights")
