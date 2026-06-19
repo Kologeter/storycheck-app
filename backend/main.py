@@ -62,7 +62,6 @@ from db_com import (
     check_user_subscription,
     convert_price_to_stars,
     convert_usd_to_stars,
-    get_all_subscriptions,
     get_client_ip,
     get_subscription_by_language,
     get_subscription_for_user,
@@ -533,11 +532,13 @@ setup_metrics(app)
 # in this module until moved.
 from app.api.routers.admin import router as admin_router
 from app.api.routers.diagnostics import router as diagnostics_router
+from app.api.routers.subscription import router as subscription_router
 from app.api.routers.users import router as users_router
 
 app.include_router(diagnostics_router)
 app.include_router(admin_router)
 app.include_router(users_router)
+app.include_router(subscription_router)
 
 # require_admin moved to app/api/deps.py (Phase 1), imported above.
 
@@ -767,25 +768,7 @@ async def get_start(data_user: InitData, request: Request):
     return user_info
 
 
-@app.post("/api/subscription/prices")
-async def get_all_subscription_prices():
-    """
-    Возвращает все доступные цены подписки для всех языков из базы данных
-    """
-    logger.info("Запрошены все цены подписки")
-    subscriptions = await get_all_subscriptions()
-
-    # Преобразуем в формат словаря для совместимости с фронтендом
-    prices = {}
-    for sub in subscriptions:
-        prices[sub.language_code] = {
-            "price": float(sub.price),
-            "currency": sub.currency,
-            "description": sub.description,
-            "stars_amount": sub.stars_amount or convert_price_to_stars(sub.price, sub.currency),
-        }
-
-    return {"prices": prices}
+# /api/subscription/prices moved to app/api/routers/subscription.py (Phase 1, Slice 11).
 
 
 # /api/user/notify moved to app/api/routers/users.py (Phase 1, Slice 11).
