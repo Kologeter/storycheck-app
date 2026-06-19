@@ -3,7 +3,7 @@ import datetime  # Added for time calculation
 import os
 import random
 
-from aiogram import Bot, Dispatcher
+from aiogram import Dispatcher
 from aiogram.types import Update
 from dotenv import load_dotenv
 
@@ -26,8 +26,10 @@ from stars import router as stars_router
 
 load_dotenv()
 
-API_TOKEN = str(os.getenv("API_TOKEN"))
-bot = Bot(token=API_TOKEN)
+from app.bot.instance import get_bot
+
+# Single shared Bot instance (Phase 1, Slice 6) — was a separate Bot(token=API_TOKEN).
+bot = get_bot()
 
 # Инициализация Dispatcher для задач Celery
 # Если используете FSM и хранилище не MemoryStorage, его нужно указать здесь, например:

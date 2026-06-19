@@ -16,7 +16,7 @@ from typing import Any
 # from starlette.requests import Request # Request is already imported from fastapi
 import requests
 import stripe  # Добавляем Stripe SDK
-from aiogram import Bot, Dispatcher  # Убрали Router отсюда, если он полностью в bot_handlers
+from aiogram import Dispatcher  # Убрали Router отсюда, если он полностью в bot_handlers
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -214,7 +214,10 @@ logging.getLogger("websockets").setLevel(logging.WARNING)
 LOG_LEVEL = os.getenv("LOG_LEVEL", "DEBUG").upper()
 logging.getLogger("app_logger").setLevel(LOG_LEVEL)
 
-bot = Bot(token=API_TOKEN)
+from app.bot.instance import get_bot
+
+# Single shared Bot instance (Phase 1, Slice 6) — was Bot(token=API_TOKEN).
+bot = get_bot()
 # router = Router() # ЭТОТ router ТЕПЕРЬ В bot_handlers.py
 dp = Dispatcher()
 

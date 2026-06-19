@@ -17,7 +17,6 @@ from typing import Any
 from urllib.parse import urlparse
 
 import redis.asyncio as aioredis
-from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.types import FSInputFile
 from aiogram.utils.media_group import MediaGroupBuilder
@@ -44,8 +43,10 @@ from storynavigationapi import get_stories_with_fallback
 
 load_dotenv()
 
-API_TOKEN = str(os.getenv("API_TOKEN"))
-bot = Bot(token=API_TOKEN)
+from app.bot.instance import get_bot
+
+# Single shared Bot instance (Phase 1, Slice 6) — was a separate Bot(token=API_TOKEN).
+bot = get_bot()
 
 # Declarative base, async engine and ORM models moved to app/db/* (Phase 1, Slice 5).
 # Imported back here so existing db_com call sites — and the migrate_db.py ops script
