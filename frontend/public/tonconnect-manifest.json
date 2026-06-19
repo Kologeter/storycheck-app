@@ -15,4 +15,4 @@
         }
     ],
     "platforms": ["ios", "android", "chrome", "firefox", "macos", "windows", "linux"]
-} 
+}

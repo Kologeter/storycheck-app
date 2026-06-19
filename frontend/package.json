@@ -55,13 +55,18 @@
     "lighthouse": "lighthouse http://localhost:3000 --view",
     "webpagetest": "webpagetest http://localhost:3000",
     "load-test": "k6 run scripts/load-test.js",
-    "server": "node scripts/setup-caching.js"
+    "server": "node scripts/setup-caching.js",
+    "lint": "eslint src --ext .js,.jsx",
+    "lint:fix": "eslint src --ext .js,.jsx --fix",
+    "format": "prettier --write \"src/**/*.{js,jsx,json,css}\" \"*.{js,json,md}\"",
+    "format:check": "prettier --check \"src/**/*.{js,jsx,json,css}\""
   },
   "_comment": "For production backend IP geolocation, install: pip install geoip2 and download MaxMind GeoLite2 database",
   "eslintConfig": {
     "extends": [
       "react-app",
-      "react-app/jest"
+      "react-app/jest",
+      "prettier"
     ]
   },
   "browserslist": {
@@ -84,10 +89,12 @@
     "cross-env": "^7.0.3",
     "crypto-browserify": "^3.12.1",
     "cssnano": "^6.0.3",
+    "eslint-config-prettier": "^9.1.0",
     "https-browserify": "^1.0.0",
     "k6": "^0.0.0",
     "lighthouse": "^11.3.0",
     "os-browserify": "^0.3.0",
+    "prettier": "^3.4.2",
     "process": "^0.11.10",
     "react-snap": "^1.23.0",
     "sharp": "^0.33.2",

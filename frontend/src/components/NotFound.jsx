@@ -25,9 +25,7 @@ const NotFound = ({ status = 404 }) => {
         <h1>{t('notFound.header')}</h1>
         <h2>{t('notFound.subheader')}</h2>
         <p>{t('notFound.message')}</p>
-        <button onClick={() => navigate('/')}>
-          {t('notFound.button')}
-        </button>
+        <button onClick={() => navigate('/')}>{t('notFound.button')}</button>
       </div>
       <style jsx>{`
         .not-found {
@@ -70,4 +68,4 @@ const NotFound = ({ status = 404 }) => {
   );
 };
 
-export default NotFound; 
+export default NotFound;

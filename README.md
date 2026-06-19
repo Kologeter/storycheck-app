@@ -1,6 +1,8 @@
 # StoryCheck
 
 [![CI](https://github.com/Kologeter/storycheck/actions/workflows/ci.yml/badge.svg)](https://github.com/Kologeter/storycheck/actions/workflows/ci.yml)
+[![Security](https://github.com/Kologeter/storycheck/actions/workflows/security.yml/badge.svg)](.github/workflows/security.yml)
+[![Ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 [![React 18](https://img.shields.io/badge/react-18-61dafb.svg)](https://react.dev/)
@@ -29,6 +31,14 @@ use-case is an anonymous Instagram story viewer, but the interesting engineering
 - **A security self-audit** ([docs/SECURITY-FINDINGS.md](docs/SECURITY-FINDINGS.md)):
   the codebase was reviewed across several passes; bugs and vulnerabilities found were
   either fixed or documented with remediation.
+- **An incremental architecture refactor** ([docs/REFACTOR-PLAN.md](docs/REFACTOR-PLAN.md),
+  [docs/adr/](docs/adr/)): the flat backend is being migrated into a layered `app/` package
+  (config · logging · db · bot · providers · repositories) behind re-export shims, slice by
+  slice, each keeping the suite green. Highlights: `pydantic-settings` with
+  behaviour-preserving defaults, a `StoryProvider` interface with a network-free
+  `MockStoryProvider`, an import-graph guard test, Prometheus `/metrics`, ruff + mypy +
+  pre-commit + a [security-scanning workflow](.github/workflows/security.yml). See the
+  [changelog](CHANGELOG.md).
 
 ## Architecture
 

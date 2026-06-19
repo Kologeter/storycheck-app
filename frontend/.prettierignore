@@ -1,0 +1,13 @@
+# Build artifacts & deps
+build/
+dist/
+coverage/
+node_modules/
+
+# Static assets served as-is
+public/
+*.min.js
+*.min.css
+
+# Generated
+src/scripts/

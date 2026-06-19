@@ -1,8 +1,8 @@
+import asyncio
 import json
 import os
-import asyncio
 import random
-from typing import Optional, Dict, Any, Union, List
+from typing import Any
 
 import aiohttp
 import colorama
@@ -14,6 +14,7 @@ BAD = Fore.RED + "[-]" + Style.RESET_ALL
 GOOD = Fore.GREEN + "[+]" + Style.RESET_ALL
 ALERT = Fore.YELLOW + "[Δ]" + Style.RESET_ALL
 
+
 async def get_headers() -> dict:
     """
     Формирует заголовки для запросов, используя заданный COOKIE_JSON и user-agent.
@@ -21,7 +22,7 @@ async def get_headers() -> dict:
     Куки Instagram-сессии берутся из переменной окружения INSTAGRAM_COOKIES_JSON
     (JSON-массив объектов {name, value, ...}). Никаких секретов в коде.
     """
-    COOKIE_JSON = os.getenv('INSTAGRAM_COOKIES_JSON', '[]')
+    COOKIE_JSON = os.getenv("INSTAGRAM_COOKIES_JSON", "[]")
     cookies = json.loads(COOKIE_JSON)
     cookie_str = "; ".join([f"{cookie['name']}={cookie['value']}" for cookie in cookies])
     USER_AGENT = (
@@ -34,8 +35,9 @@ async def get_headers() -> dict:
         "User-Agent": USER_AGENT,
         "cookie": cookie_str,
         "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
-        "Referer": "https://www.instagram.com/"
+        "Referer": "https://www.instagram.com/",
     }
+
 
 # Для вывода ошибок (если не определён, можно задать)
 
@@ -45,18 +47,19 @@ def load_proxies_for_insta_viewer():
     """Загружает прокси из файла и конвертирует их в формат для insta_viewer"""
     proxies = []
     try:
-        with open('proxy.txt', 'r', encoding='utf-8') as f:
+        with open("proxy.txt", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
-                if line and not line.startswith('#'):
+                if line and not line.startswith("#"):
                     from urllib.parse import urlparse
+
                     parsed = urlparse(line)
                     proxy_dict = {
-                        'server': f'{parsed.scheme}://{parsed.hostname}:{parsed.port}',
+                        "server": f"{parsed.scheme}://{parsed.hostname}:{parsed.port}",
                     }
                     if parsed.username and parsed.password:
-                        proxy_dict['username'] = parsed.username
-                        proxy_dict['password'] = parsed.password
+                        proxy_dict["username"] = parsed.username
+                        proxy_dict["password"] = parsed.password
                     proxies.append(proxy_dict)
     except Exception as e:
         print(f"Ошибка при загрузке proxy.txt: {e}")
@@ -64,68 +67,72 @@ def load_proxies_for_insta_viewer():
         proxies = []
     return proxies
 
+
 PROXIES = load_proxies_for_insta_viewer()
 
 # Глобальный счетчик для поочередного использования прокси
 _proxy_index = 0
+
 
 def get_next_proxy():
     """Возвращает следующий прокси по порядку"""
     global _proxy_index
     if not PROXIES:
         return None
-    
+
     proxy = PROXIES[_proxy_index]
     _proxy_index = (_proxy_index + 1) % len(PROXIES)
     return proxy
 
+
 # Множество неработающих прокси
 _failed_proxies = set()
+
 
 def mark_proxy_failed_local(proxy_dict):
     """Помечает прокси как неработающий локально для insta_viewer"""
     global _failed_proxies
     proxy_key = f"{proxy_dict['server']}"
-    if 'username' in proxy_dict:
+    if "username" in proxy_dict:
         proxy_key += f":{proxy_dict['username']}"
     _failed_proxies.add(proxy_key)
     print(f"⚠️ Прокси {proxy_dict['server']} помечен как неработающий")
+
 
 def get_working_proxy():
     """Возвращает рабочий прокси, пропуская неработающие"""
     global _proxy_index, _failed_proxies
     if not PROXIES:
         return None
-    
+
     attempts = 0
     start_index = _proxy_index
-    
+
     while attempts < len(PROXIES):
         proxy = get_next_proxy()
         proxy_key = f"{proxy['server']}"
-        if 'username' in proxy:
+        if "username" in proxy:
             proxy_key += f":{proxy['username']}"
-        
+
         if proxy_key not in _failed_proxies:
             return proxy
-        
+
         attempts += 1
         # Если все прокси неработающие, очищаем список
         if _proxy_index == start_index and attempts > 0:
             print("🔄 Все прокси помечены как неработающие, очищаем список")
             _failed_proxies.clear()
             return proxy
-    
+
     return PROXIES[0] if PROXIES else None
+
 
 RATE_LIMIT = asyncio.Semaphore(5)
 
 BAD = "[-]"
 
-async def getID(
-    username: str,
-    session: aiohttp.ClientSession
-) -> Optional[Dict[str, Any]]:
+
+async def getID(username: str, session: aiohttp.ClientSession) -> dict[str, Any] | None:
     """
     Возвращает данные пользователя Instagram или None.
     Три попытки при 429 с экспоненциальным backoff + jitter и ротацией прокси.
@@ -141,11 +148,9 @@ async def getID(
         headers["Cookie"] = headers.pop("cookie")
 
     # 3) Добавляем обязательные для мобильного API
-    headers.update({
-        "X-IG-App-ID": "936619743392459",
-        "Accept": "*/*",
-        "Accept-Encoding": "gzip, deflate, br"
-    })
+    headers.update(
+        {"X-IG-App-ID": "936619743392459", "Accept": "*/*", "Accept-Encoding": "gzip, deflate, br"}
+    )
 
     backoff = 1.0
     max_retries = 3
@@ -155,7 +160,11 @@ async def getID(
         if not proxy:
             print(f"❌ Нет доступных прокси для {username}")
             return None
-        proxy_auth = BasicAuth(proxy["username"], proxy["password"]) if proxy.get("username") and proxy.get("password") else None
+        proxy_auth = (
+            BasicAuth(proxy["username"], proxy["password"])
+            if proxy.get("username") and proxy.get("password")
+            else None
+        )
 
         async with RATE_LIMIT:
             try:
@@ -165,9 +174,8 @@ async def getID(
                     params=params,
                     timeout=10,
                     proxy=proxy["server"],
-                    proxy_auth=proxy_auth
+                    proxy_auth=proxy_auth,
                 ) as resp:
-
                     if resp.status == 400:
                         print(
                             f"❌ 400 Bad Request для {username}. "
@@ -203,7 +211,7 @@ async def getID(
                         "id": user.get("id"),
                         "followersNumber": (user.get("edge_follow") or {}).get("count", 0),
                         "isPrivate": user.get("is_private", False),
-                        "followed_by_viewer": user.get("followed_by_viewer", False)
+                        "followed_by_viewer": user.get("followed_by_viewer", False),
                     }
 
             except ClientResponseError as e:
@@ -215,9 +223,10 @@ async def getID(
                 return None
             except Exception as e:
                 # Проверяем, связана ли ошибка с прокси
-                is_proxy_error = any(keyword in str(e).lower() for keyword in [
-                    'proxy', 'timeout', 'connection', 'network', 'blocked'
-                ])
+                is_proxy_error = any(
+                    keyword in str(e).lower()
+                    for keyword in ["proxy", "timeout", "connection", "network", "blocked"]
+                )
                 if is_proxy_error and attempt < max_retries:
                     print(f"⚠️ Ошибка с прокси {proxy['server']} для {username}: {e}")
                     mark_proxy_failed_local(proxy)
@@ -229,11 +238,10 @@ async def getID(
     print(f"❌ Превышено число попыток ({max_retries}) для {username}")
     return None
 
+
 async def fetch_new_stories(
-    username: str,
-    redis_client,
-    session: aiohttp.ClientSession
-) -> Union[List[Dict[str, Any]], bool]:
+    username: str, redis_client, session: aiohttp.ClientSession
+) -> list[dict[str, Any]] | bool:
     """
     Возвращает список новых историй или False.
     При 429 — одна попытка повторить с учётом Retry-After/экспоненциального backoff.
@@ -258,19 +266,24 @@ async def fetch_new_stories(
     if not proxy:
         print(f"❌ Нет доступных прокси для {username}")
         return False
-    proxy_auth = BasicAuth(proxy["username"], proxy["password"]) if proxy.get("username") and proxy.get("password") else None
+    proxy_auth = (
+        BasicAuth(proxy["username"], proxy["password"])
+        if proxy.get("username") and proxy.get("password")
+        else None
+    )
 
     async with RATE_LIMIT:
         try:
             async with session.get(
-                url,
-                timeout=10,
-                proxy=proxy["server"],
-                proxy_auth=proxy_auth
+                url, timeout=10, proxy=proxy["server"], proxy_auth=proxy_auth
             ) as resp:
                 if resp.status == 429:
                     ra = resp.headers.get("Retry-After")
-                    wait = int(ra) if (ra and ra.isdigit()) else (backoff_base * 2 + random.uniform(0,1))
+                    wait = (
+                        int(ra)
+                        if (ra and ra.isdigit())
+                        else (backoff_base * 2 + random.uniform(0, 1))
+                    )
                     print(f"⚠️ 429 в fetch_new_stories({username}), ждём {wait:.1f}s")
                     await asyncio.sleep(wait)
                     return False
@@ -286,9 +299,10 @@ async def fetch_new_stories(
             return False
         except Exception as e:
             # Проверяем, связана ли ошибка с прокси
-            is_proxy_error = any(keyword in str(e).lower() for keyword in [
-                'proxy', 'timeout', 'connection', 'network', 'blocked'
-            ])
+            is_proxy_error = any(
+                keyword in str(e).lower()
+                for keyword in ["proxy", "timeout", "connection", "network", "blocked"]
+            )
             if is_proxy_error:
                 print(f"⚠️ Ошибка с прокси {proxy['server']} для {username}: {e}")
                 mark_proxy_failed_local(proxy)
@@ -310,7 +324,7 @@ async def fetch_new_stories(
     if await redis_client.sismember(key, latest_pk):
         return False
 
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     for item in items:
         story_id = str(item["pk"])
         # сразу сохраняем, чтобы в следующий раз не пришла та же самая
@@ -328,11 +342,6 @@ async def fetch_new_stories(
                 media_url = candidates[0]["url"]
 
         if media_url:
-            results.append({
-                "id": story_id,
-                "media_url": media_url,
-                "media_type": media_type
-            })
+            results.append({"id": story_id, "media_url": media_url, "media_type": media_type})
 
     return results or False
-

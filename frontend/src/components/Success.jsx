@@ -160,7 +160,7 @@ const animationStyles = `
   .tg-container {
     padding: 16px 12px;
   }
-  
+
   .tg-card {
     margin: 4px 0;
     padding: 16px;
@@ -196,7 +196,7 @@ function Success() {
   // Canvas confetti effect
   useEffect(() => {
     console.log('🎊 Success component mounted, initializing confetti...');
-    
+
     // Проверяем, не загружен ли уже скрипт
     if (window.confetti) {
       console.log('🎊 Confetti script already loaded, firing confetti immediately');
@@ -226,23 +226,23 @@ function Success() {
       }
 
       console.log('🎊 Firing confetti animation');
-      
+
       // Fire confetti when script is loaded
       const duration = 5000;
       const animationEnd = Date.now() + duration;
-      const defaults = { 
-        startVelocity: 30, 
-        spread: 360, 
-        ticks: 60, 
+      const defaults = {
+        startVelocity: 30,
+        spread: 360,
+        ticks: 60,
         zIndex: 0,
-        colors: ['#FF6B6B', '#4ECDC4', '#FFE66D', '#1A535C', '#FF9F1C']
+        colors: ['#FF6B6B', '#4ECDC4', '#FFE66D', '#1A535C', '#FF9F1C'],
       };
 
       function randomInRange(min, max) {
         return Math.random() * (max - min) + min;
       }
 
-      const interval = setInterval(function() {
+      const interval = setInterval(function () {
         const timeLeft = animationEnd - Date.now();
 
         if (timeLeft <= 0) {
@@ -252,14 +252,18 @@ function Success() {
 
         const particleCount = 50 * (timeLeft / duration);
 
-        window.confetti(Object.assign({}, defaults, { 
-          particleCount, 
-          origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } 
-        }));
-        window.confetti(Object.assign({}, defaults, { 
-          particleCount, 
-          origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } 
-        }));
+        window.confetti(
+          Object.assign({}, defaults, {
+            particleCount,
+            origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 },
+          })
+        );
+        window.confetti(
+          Object.assign({}, defaults, {
+            particleCount,
+            origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 },
+          })
+        );
       }, 250);
     }
 
@@ -285,42 +289,37 @@ function Success() {
       <div className="tg-card fade-in" style={{ textAlign: 'center' }}>
         {/* Success Icon */}
         <div className="success-icon-container pulse">
-          <svg 
-            width="40" 
-            height="40" 
-            fill="none" 
-            stroke="#ffffff" 
-            viewBox="0 0 24 24" 
+          <svg
+            width="40"
+            height="40"
+            fill="none"
+            stroke="#ffffff"
+            viewBox="0 0 24 24"
             xmlns="http://www.w3.org/2000/svg"
           >
-            <path 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth="3" 
-              d="M5 13l4 4L19 7"
-            />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
           </svg>
         </div>
 
         {/* Title */}
-        <h1 
+        <h1
           className="tg-text-primary slide-in"
-          style={{ 
+          style={{
             fontSize: '24px',
             fontWeight: '600',
-            marginBottom: '12px'
+            marginBottom: '12px',
           }}
         >
           {t('successPage.heading')}
         </h1>
 
         {/* Subtitle */}
-        <p 
+        <p
           className="tg-text-secondary slide-in delay-100"
-          style={{ 
+          style={{
             fontSize: '16px',
             lineHeight: '1.4',
-            marginBottom: '24px'
+            marginBottom: '24px',
           }}
         >
           {t('successPage.message')}
@@ -335,26 +334,50 @@ function Success() {
 
         {/* Action Buttons */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '24px' }}>
-          <a 
-            href="/" 
+          <a
+            href="/"
             className="tg-button-primary slide-in delay-300"
             style={{ textDecoration: 'none' }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 12H5M5 12L12 19M5 12L12 5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
             {t('successPage.backToHome')}
           </a>
 
-          <a 
+          <a
             href={BOT_URL}
             className="tg-button-secondary slide-in delay-300"
-            target="_blank" 
+            target="_blank"
             rel="noopener noreferrer"
             style={{ textDecoration: 'none' }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
             {t('successPage.openTelegram')}
           </a>
@@ -362,33 +385,41 @@ function Success() {
       </div>
 
       {/* Support Info */}
-      <div 
+      <div
         className="slide-in delay-400"
-        style={{ 
+        style={{
           textAlign: 'center',
           marginTop: '24px',
-          padding: '0 16px'
+          padding: '0 16px',
         }}
       >
-        <div style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'center', 
-          gap: '8px',
-          flexWrap: 'wrap'
-        }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path 
-              d="M12 16V12M12 8H12.01M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z" 
-              stroke="var(--tg-theme-hint-color, #999999)" 
-              strokeWidth="2" 
-              strokeLinecap="round" 
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M12 16V12M12 8H12.01M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"
+              stroke="var(--tg-theme-hint-color, #999999)"
+              strokeWidth="2"
+              strokeLinecap="round"
               strokeLinejoin="round"
             />
           </svg>
           <span className="tg-text-secondary" style={{ fontSize: '14px' }}>
-            {t('successPage.supportInfo')} 
-            <a 
+            {t('successPage.supportInfo')}
+            <a
               href={`mailto:${SUPPORT_EMAIL}`}
               className="tg-text-link"
               style={{ marginLeft: '4px' }}

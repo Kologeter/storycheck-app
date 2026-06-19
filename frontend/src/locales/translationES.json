@@ -45,7 +45,7 @@
   "userStories": {
     "title": "Historias",
     "videoNotSupported": "Tu navegador no soporta el video.",
-    "ago":"atrás",
+    "ago": "atrás",
     "download": "Descargar",
     "downloadPremium": "Descargar 🔒",
     "premiumFeature": "Función Premium: Descargar historias directamente en Telegram",
@@ -389,10 +389,7 @@
           "Soporte técnico premium"
         ],
         "pricingTitle": "Precios de los Servicios:",
-        "pricingList": [
-          "Servicios gratuitos: sin cargo",
-          "Servicios de pago: desde $1.99"
-        ]
+        "pricingList": ["Servicios gratuitos: sin cargo", "Servicios de pago: desde $1.99"]
       },
       "orderPlacement": {
         "title": "3. Realización de Pedidos y Entrega de Servicios",

@@ -74,8 +74,28 @@ pytest -v
 
 ### Run with coverage
 ```bash
-pytest --cov=main --cov-report=html
+pytest --cov=. --cov-report=term-missing --cov-report=html
 ```
+
+### Integration tests (need Postgres + Redis)
+
+Unit tests run with no infrastructure (the default `-m "not integration"` filter, set in
+`pyproject.toml`). The integration suite is opt-in and needs a real database/cache. Spin up
+ephemeral instances with the repo-root compose file, point the env at them **before** import,
+then run the `integration` marker:
+
+```bash
+docker compose -f ../docker-compose.test.yml up -d        # Postgres :55432, Redis :56379
+HOST=localhost PORT=55432 USER=test PASSWORD=test DATABASE=test \
+  REDIS_URL=localhost REDIS_PORT=56379 REDIS_PASSWORD=test_password \
+  API_TOKEN='123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' \
+  SITE_URL='https://test.example.com' STARS_PRICE=100 \
+  pytest -m integration
+docker compose -f ../docker-compose.test.yml down -v
+```
+
+The env must be set before `main`/`app` is imported because the async engine and Settings are
+built at import time (see `app/core/config.py`, `app/db/session.py`).
 
 ## Test Configuration
 

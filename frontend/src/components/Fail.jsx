@@ -160,7 +160,7 @@ const animationStyles = `
   .tg-container {
     padding: 16px 12px;
   }
-  
+
   .tg-card {
     margin: 4px 0;
     padding: 16px;
@@ -199,42 +199,42 @@ function Fail() {
       <div className="tg-card fade-in" style={{ textAlign: 'center' }}>
         {/* Fail Icon */}
         <div className="fail-icon-container shake">
-          <svg 
-            width="40" 
-            height="40" 
-            fill="none" 
-            stroke="#ffffff" 
-            viewBox="0 0 24 24" 
+          <svg
+            width="40"
+            height="40"
+            fill="none"
+            stroke="#ffffff"
+            viewBox="0 0 24 24"
             xmlns="http://www.w3.org/2000/svg"
           >
-            <path 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth="3" 
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="3"
               d="M6 18L18 6M6 6l12 12"
             />
           </svg>
         </div>
 
         {/* Title */}
-        <h1 
+        <h1
           className="tg-text-primary slide-in"
-          style={{ 
+          style={{
             fontSize: '24px',
             fontWeight: '600',
-            marginBottom: '12px'
+            marginBottom: '12px',
           }}
         >
           {t('failPage.heading')}
         </h1>
 
         {/* Subtitle */}
-        <p 
+        <p
           className="tg-text-secondary slide-in delay-100"
-          style={{ 
+          style={{
             fontSize: '16px',
             lineHeight: '1.4',
-            marginBottom: '24px'
+            marginBottom: '24px',
           }}
         >
           {t('failPage.message')}
@@ -242,16 +242,21 @@ function Fail() {
 
         {/* Warning Block */}
         <div className="tg-warning-block slide-in delay-200">
-          <p className="tg-text-primary" style={{ fontSize: '15px', fontWeight: '500', marginBottom: '8px' }}>
+          <p
+            className="tg-text-primary"
+            style={{ fontSize: '15px', fontWeight: '500', marginBottom: '8px' }}
+          >
             💡 {t('failPage.possibleReasons')}
           </p>
-          <ul style={{ 
-            textAlign: 'left', 
-            color: 'var(--tg-theme-text-color)', 
-            fontSize: '14px',
-            margin: '0',
-            paddingLeft: '20px'
-          }}>
+          <ul
+            style={{
+              textAlign: 'left',
+              color: 'var(--tg-theme-text-color)',
+              fontSize: '14px',
+              margin: '0',
+              paddingLeft: '20px',
+            }}
+          >
             <li>{t('failPage.reason1')}</li>
             <li>{t('failPage.reason2')}</li>
             <li>{t('failPage.reason3')}</li>
@@ -261,24 +266,48 @@ function Fail() {
 
         {/* Action Buttons */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '24px' }}>
-          <a 
-            href="/" 
+          <a
+            href="/"
             className="tg-button-primary slide-in delay-300"
             style={{ textDecoration: 'none' }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M4 12L8 8M4 12L8 16M4 12H20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M4 12L8 8M4 12L8 16M4 12H20"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
             {t('failPage.tryAgain')}
           </a>
 
-          <a 
-            href="/" 
+          <a
+            href="/"
             className="tg-button-secondary slide-in delay-300"
             style={{ textDecoration: 'none' }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 12H5M5 12L12 19M5 12L12 5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
             {t('failPage.backToHome')}
           </a>
@@ -286,33 +315,41 @@ function Fail() {
       </div>
 
       {/* Support Info */}
-      <div 
+      <div
         className="slide-in delay-400"
-        style={{ 
+        style={{
           textAlign: 'center',
           marginTop: '24px',
-          padding: '0 16px'
+          padding: '0 16px',
         }}
       >
-        <div style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'center', 
-          gap: '8px',
-          flexWrap: 'wrap'
-        }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path 
-              d="M8 12H16M8 16H16M8 8H16M6 20H18C19.1046 20 20 19.1046 20 18V6C20 4.89543 19.1046 4 18 4H6C4.89543 4 4 4.89543 4 6V18C4 19.1046 4.89543 20 6 20Z" 
-              stroke="var(--tg-theme-hint-color, #999999)" 
-              strokeWidth="2" 
-              strokeLinecap="round" 
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M8 12H16M8 16H16M8 8H16M6 20H18C19.1046 20 20 19.1046 20 18V6C20 4.89543 19.1046 4 18 4H6C4.89543 4 4 4.89543 4 6V18C4 19.1046 4.89543 20 6 20Z"
+              stroke="var(--tg-theme-hint-color, #999999)"
+              strokeWidth="2"
+              strokeLinecap="round"
               strokeLinejoin="round"
             />
           </svg>
           <span className="tg-text-secondary" style={{ fontSize: '14px' }}>
-            {t('failPage.supportInfo')} 
-            <a 
+            {t('failPage.supportInfo')}
+            <a
               href={`mailto:${SUPPORT_EMAIL}`}
               className="tg-text-link"
               style={{ marginLeft: '4px' }}
@@ -324,21 +361,21 @@ function Fail() {
       </div>
 
       {/* Additional Help */}
-      <div 
+      <div
         className="slide-in delay-400"
-        style={{ 
+        style={{
           textAlign: 'center',
           marginTop: '16px',
           padding: '16px',
           backgroundColor: 'var(--tg-theme-secondary-bg-color)',
           borderRadius: '8px',
-          border: '1px solid var(--tg-theme-hint-color)'
+          border: '1px solid var(--tg-theme-hint-color)',
         }}
       >
         <p className="tg-text-secondary" style={{ fontSize: '14px', margin: '0 0 8px 0' }}>
           {t('failPage.helpTitle')}
         </p>
-        <a 
+        <a
           href={BOT_URL}
           className="tg-text-link"
           target="_blank"
@@ -352,4 +389,4 @@ function Fail() {
   );
 }
 
-export default Fail; 
+export default Fail;

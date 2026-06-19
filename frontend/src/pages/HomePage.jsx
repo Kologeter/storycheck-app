@@ -13,8 +13,8 @@ const HomePage = () => {
         <section className="hero">
           <Title level={1}>Instagram Story Viewer</Title>
           <Paragraph className="hero-description">
-            <strong>Instagram Story Viewer</strong> by StoryCheck allows you to view and download Instagram stories anonymously. 
-            No login required, completely free, and 100% private.
+            <strong>Instagram Story Viewer</strong> by StoryCheck allows you to view and download
+            Instagram stories anonymously. No login required, completely free, and 100% private.
           </Paragraph>
         </section>
 
@@ -47,26 +47,23 @@ const HomePage = () => {
           <dl>
             <dt>How to view Instagram stories anonymously?</dt>
             <dd>
-              Use StoryCheck to view Instagram stories anonymously without logging in. 
-              Simply enter the username and view stories instantly.
+              Use StoryCheck to view Instagram stories anonymously without logging in. Simply enter
+              the username and view stories instantly.
             </dd>
 
             <dt>Can I download Instagram stories?</dt>
             <dd>
-              Yes, StoryCheck allows you to download Instagram stories easily. 
-              Just view the story and click the download button.
+              Yes, StoryCheck allows you to download Instagram stories easily. Just view the story
+              and click the download button.
             </dd>
 
             <dt>Is it free to use StoryCheck?</dt>
-            <dd>
-              Yes, StoryCheck is completely free to use. 
-              No registration or payment required.
-            </dd>
+            <dd>Yes, StoryCheck is completely free to use. No registration or payment required.</dd>
 
             <dt>Do I need an Instagram account?</dt>
             <dd>
-              No, you don't need an Instagram account to use StoryCheck. 
-              You can view and download stories anonymously.
+              No, you don't need an Instagram account to use StoryCheck. You can view and download
+              stories anonymously.
             </dd>
           </dl>
         </section>
@@ -111,4 +108,4 @@ const HomePage = () => {
   );
 };
 
-export default HomePage; 
+export default HomePage;

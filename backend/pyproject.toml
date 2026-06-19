@@ -1,0 +1,84 @@
+# Tooling configuration for the StoryCheck backend.
+# This file is intentionally tool-config only (no [project] table): the backend is
+# run as a script/package via uvicorn, not installed as a distribution.
+
+# ─────────────────────────────── Ruff (lint + format) ───────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "build", "dist", "node_modules"]
+
+[tool.ruff.lint]
+# A pragmatic baseline for a legacy codebase. Rule families that would require a broad
+# refactor are listed in `ignore` with a rationale and are scheduled to be tightened
+# as files migrate into the new `app/` package (see docs plan, Phase 1).
+select = ["F", "E", "W", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",   # line length is owned by the formatter; long URLs / f-strings are unavoidable
+    "E402",   # imports after env bootstrap: TESTING / API_TOKEN must be set before importing app modules
+    "B008",   # function call in default arg — idiomatic FastAPI Depends()/Query()
+    "B904",   # raise ... from err — tracked for a dedicated follow-up cleanup
+    "B007",   # unused loop variable — low value on the scraper code
+    "B023",   # loop variable bound in closure — reviewed; intentional in the scrapers, revisit in refactor
+    "SIM105", # contextlib.suppress vs try/except/pass — readability tradeoff here
+    "SIM102", # collapsible nested if — readability tradeoff
+    "SIM108", # if-else vs ternary — readability tradeoff
+    "SIM117", # combine with-statements — readability tradeoff
+    "SIM112", # uppercased env var names are intentional (ENV constants)
+    "E712",   # `== True` / `== False` are REQUIRED in SQLAlchemy column filters, not a smell
+    "F841",   # unused locals — auto-removal is unsafe (several RHS do I/O); folded into the Phase 1 db_com/main split
+]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest injects fixtures by name, which ruff reads as undefined/redefined; tests also
+# re-import helpers freely.
+"tests/**" = ["F401", "F811", "F821", "E402", "B"]
+
+[tool.ruff.format]
+# Double quotes is the project standard going forward.
+quote-style = "double"
+
+# ─────────────────────────────── mypy (static typing) ───────────────────────────────
+# Lenient baseline on the untyped legacy code. New modules under `app/` are intended to
+# opt into strict typing via per-module overrides as they are written.
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_redundant_casts = true
+warn_unused_ignores = false
+no_implicit_optional = true
+# The flat module layout (handlers/ has no __init__) confuses module resolution;
+# these let mypy run cleanly until the Phase 1 package refactor adds proper packages.
+namespace_packages = true
+explicit_package_bases = true
+exclude = ['^\.venv/', '^tests/', '^build/']
+
+# ─────────────────────────────── pytest ───────────────────────────────
+[tool.pytest.ini_options]
+markers = [
+    "integration: requires a live PostgreSQL/Redis backend (skipped by default; run with `pytest -m integration`)",
+]
+# Unit tests run everywhere; integration tests need infra and are opt-in.
+# NOTE: coverage flags are intentionally NOT in addopts so the default CI job (which does
+# not yet install pytest-cov) keeps passing. Run coverage explicitly:
+#   pytest --cov=. --cov-report=term-missing
+addopts = "-m 'not integration'"
+# Put backend/ on sys.path so conftest's `from main import ...` works under the bare `pytest`
+# console script (CI), not just `python -m pytest`.
+pythonpath = ["."]
+# Bound every test (pytest-timeout) so a hanging WebSocket/network call fails fast.
+timeout = 60
+
+# ─────────────────────────────── coverage.py ───────────────────────────────
+[tool.coverage.run]
+source = ["."]
+omit = [".venv/*", "tests/*", "migrate_db.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

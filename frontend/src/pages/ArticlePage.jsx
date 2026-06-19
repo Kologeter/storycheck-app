@@ -14,7 +14,7 @@ const ArticlePage = ({ article }) => {
     modifiedAt,
     author,
     image,
-    tags = []
+    tags = [],
   } = article;
 
   return (
@@ -31,7 +31,7 @@ const ArticlePage = ({ article }) => {
           publishedAt,
           modifiedAt,
           author,
-          tags
+          tags,
         }}
       />
       <Content className="article-page">
@@ -41,15 +41,14 @@ const ArticlePage = ({ article }) => {
             <div className="article-meta">
               <span>By {author}</span>
               <span>Published: {new Date(publishedAt).toLocaleDateString()}</span>
-              {modifiedAt && (
-                <span>Updated: {new Date(modifiedAt).toLocaleDateString()}</span>
-              )}
+              {modifiedAt && <span>Updated: {new Date(modifiedAt).toLocaleDateString()}</span>}
             </div>
           </header>
 
           <div className="article-content">
             <Paragraph className="article-intro">
-              <strong>Instagram Story Viewer</strong> by StoryCheck provides a seamless way to view and download Instagram stories anonymously. 
+              <strong>Instagram Story Viewer</strong> by StoryCheck provides a seamless way to view
+              and download Instagram stories anonymously.
               {content.split('\n').map((paragraph, index) => (
                 <Paragraph key={index}>{paragraph}</Paragraph>
               ))}
@@ -58,8 +57,10 @@ const ArticlePage = ({ article }) => {
 
           <footer className="article-footer">
             <div className="article-tags">
-              {tags.map(tag => (
-                <span key={tag} className="tag">#{tag}</span>
+              {tags.map((tag) => (
+                <span key={tag} className="tag">
+                  #{tag}
+                </span>
               ))}
             </div>
           </footer>
@@ -108,4 +109,4 @@ const ArticlePage = ({ article }) => {
   );
 };
 
-export default ArticlePage; 
+export default ArticlePage;

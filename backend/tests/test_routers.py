@@ -1,0 +1,59 @@
+"""Smoke tests for extracted API routers (Phase 1, Slice 11)."""
+
+
+def test_circuit_breaker_status_endpoint_served(client):
+    """The diagnostics router is mounted and the status endpoint responds."""
+    resp = client.get("/api/circuit-breaker-status")
+    assert resp.status_code == 200
+    assert resp.json()["success"] is True
+
+
+def test_reset_circuit_breaker_requires_admin(client):
+    """Without a valid admin token the reset endpoint is fail-closed (403)."""
+    resp = client.post("/api/reset-circuit-breaker", params={"username": "someone"})
+    assert resp.status_code == 403
+
+
+def test_admin_routes_are_fail_closed_without_token(client):
+    """The admin router is mounted and every route is gated by require_admin (403)."""
+    assert client.get("/api/admin/expiring_subscriptions").status_code == 403
+    assert client.post("/api/admin/test_subscription_reminders").status_code == 403
+    assert client.get("/api/debug/headers").status_code == 403
+
+
+def test_delete_username_validates_required_fields(client):
+    """users router mounted: missing user_id/username short-circuits before any DB call."""
+    resp = client.post("/api/delete_username", json={})
+    assert resp.status_code == 200
+    assert resp.json() == {"success": False, "error": "user_id and username are required"}
+
+
+def test_getstory_rejects_empty_username(client):
+    """stories router mounted: an empty username short-circuits before any scraper/DB call."""
+    resp = client.post("/api/getstory", json={"user_id": 1, "searched_username": "   "})
+    assert resp.status_code == 200
+    assert resp.json() == {"error": "Username cannot be empty", "status": "invalid_input"}
+
+
+def test_gethighlights_rejects_empty_username(client):
+    """gethighlights mounted: empty username short-circuits before any scraper/DB call."""
+    resp = client.post("/api/gethighlights", json={"user_id": 1, "searched_username": ""})
+    assert resp.status_code == 200
+    assert resp.json() == {"error": "Username cannot be empty", "status": "invalid_input"}
+
+
+def test_create_invoice_returns_link(client, monkeypatch):
+    """payments router mounted: create-invoice maps the Telegram API result (requests mocked)."""
+    from unittest.mock import MagicMock
+
+    fake_resp = MagicMock()
+    fake_resp.json.return_value = {"ok": True, "result": "https://t.me/$invoice_xyz"}
+    fake_resp.raise_for_status.return_value = None
+    monkeypatch.setattr("app.api.routers.payments.requests.post", lambda *a, **k: fake_resp)
+
+    resp = client.post(
+        "/create-invoice",
+        json={"title": "t", "description": "d", "payload": "p", "amount": 100, "label": "Stars"},
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"invoiceLink": "https://t.me/$invoice_xyz"}

@@ -74,4 +74,4 @@ function generateSitemap() {
 // Запускаем генерацию
 generateSitemap();
 
-module.exports = generateSitemap; 
+module.exports = generateSitemap;
