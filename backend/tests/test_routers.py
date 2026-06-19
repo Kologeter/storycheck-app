@@ -57,3 +57,8 @@ def test_create_invoice_returns_link(client, monkeypatch):
     )
     assert resp.status_code == 200
     assert resp.json() == {"invoiceLink": "https://t.me/$invoice_xyz"}
+
+
+def test_telegram_stars_statistics_requires_admin(client):
+    """payments router mounted: the stars statistics route is fail-closed (403) without admin."""
+    assert client.get("/api/payment/telegram-stars/statistics").status_code == 403

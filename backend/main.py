@@ -23,7 +23,6 @@ from aiogram.types import (
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from dotenv import load_dotenv
 from fastapi import (
-    Depends,
     FastAPI,
     HTTPException,
     Request,
@@ -56,7 +55,6 @@ from db_com import (
     check_user_subscription,
     convert_usd_to_stars,
     get_telegram_stars_payment,
-    get_telegram_stars_payment_statistics,
     get_ton_transaction,
     handle_bot_blocked_error,
     init_db,
@@ -2419,52 +2417,7 @@ async def telegram_stars_webhook(request: Request):
         return JSONResponse(status_code=500, content={"ok": False})
 
 
-@app.get("/api/payment/telegram-stars/status/{payment_id}")
-async def get_telegram_stars_payment_status(payment_id: str):
-    """
-    Возвращает статус Telegram Stars платежа.
-    """
-    try:
-        payment = await get_telegram_stars_payment(payment_id)
-
-        if not payment:
-            raise HTTPException(status_code=404, detail="Payment not found")
-
-        return {
-            "payment_id": payment["payment_id"],
-            "user_id": payment["user_id"],
-            "status": payment["status"],
-            "stars_amount": payment["stars_amount"],
-            "original_price": payment["original_price"],
-            "original_currency": payment["original_currency"],
-            "created_at": payment["created_at"].isoformat() if payment["created_at"] else None,
-            "telegram_charge_id": payment["telegram_charge_id"],
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Ошибка получения статуса Telegram Stars платежа: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
-
-
-@app.get("/api/payment/telegram-stars/statistics", dependencies=[Depends(require_admin)])
-async def get_telegram_stars_statistics(days: int = 30):
-    """
-    Возвращает статистику по платежам Telegram Stars за указанное количество дней.
-    Доступен только администраторам.
-    """
-    try:
-        # В реальном приложении здесь должна быть проверка прав администратора
-        # Например: if user_id not in ADMIN_IDS: raise HTTPException(403, "Access denied")
-
-        stats = await get_telegram_stars_payment_statistics(days)
-
-        return {"success": True, "statistics": stats}
-
-    except Exception as e:
-        logger.error(f"Ошибка получения статистики Telegram Stars платежей: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+# telegram-stars status/statistics routes moved to app/api/routers/payments.py (Slice 11).
 
 
 @app.get("/api/payment/telegram-stars/result")
