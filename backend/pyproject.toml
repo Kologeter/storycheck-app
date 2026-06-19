@@ -47,6 +47,10 @@ ignore_missing_imports = true
 warn_redundant_casts = true
 warn_unused_ignores = false
 no_implicit_optional = true
+# The flat module layout (handlers/ has no __init__) confuses module resolution;
+# these let mypy run cleanly until the Phase 1 package refactor adds proper packages.
+namespace_packages = true
+explicit_package_bases = true
 exclude = ['^\.venv/', '^tests/', '^build/']
 
 # ─────────────────────────────── pytest ───────────────────────────────

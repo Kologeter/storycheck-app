@@ -2,13 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 jobs:
   backend:
-    name: Backend — lint & unit tests
+    name: Backend — lint, types & tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,21 +24,32 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyflakes
+          pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Static check — no undefined names in application code
-        run: |
-          if python -m pyflakes $(git ls-files '*.py' | grep -v '^tests/') 2>&1 | grep -q "undefined name"; then
-            echo "::error::pyflakes found undefined names in application code"
-            python -m pyflakes $(git ls-files '*.py' | grep -v '^tests/') 2>&1 | grep "undefined name"
-            exit 1
-          fi
+      - name: Ruff lint
+        run: ruff check --output-format=github .
 
-      - name: Unit tests
-        run: pytest -q
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Type check (mypy, non-blocking baseline)
+        # Legacy code is untyped; mypy is informational until the app/ package is
+        # migrated to strict typing. Kept visible in the log, never fails the build.
+        continue-on-error: true
+        run: mypy .
+
+      - name: Unit tests with coverage
+        run: pytest -q --cov=. --cov-report=xml --cov-report=term-missing
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./backend/coverage.xml
+          flags: backend
+          fail_ci_if_error: false
 
   frontend:
-    name: Frontend — build
+    name: Frontend — format & build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -52,6 +63,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
+
+      - name: Prettier format check
+        run: npm run format:check
 
       - name: Production build (eslint runs in CI mode)
         env:

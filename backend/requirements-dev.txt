@@ -6,6 +6,7 @@
 ruff==0.9.6
 # Static type checking
 mypy==1.15.0
+types-pytz==2025.1.0.20250204
 # Security SAST + dependency audit
 bandit==1.8.2
 pip-audit==2.8.0
