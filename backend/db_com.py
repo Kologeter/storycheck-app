@@ -19,28 +19,17 @@ from urllib.parse import urlparse
 import redis.asyncio as aioredis
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
-from aiogram.filters.state import State, StatesGroup
 from aiogram.types import FSInputFile
 from aiogram.utils.media_group import MediaGroupBuilder
 from dotenv import load_dotenv
 from fastapi import HTTPException
 from sqlalchemy import (
-    JSON,
-    BigInteger,
-    Boolean,
-    Column,
-    DateTime,
-    Float,
-    Integer,
-    MetaData,
-    String,
     func,
     select,
     text,
     update,
 )
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from conn_to_story import (
     cleanup_temp_files,
@@ -58,18 +47,21 @@ load_dotenv()
 API_TOKEN = str(os.getenv("API_TOKEN"))
 bot = Bot(token=API_TOKEN)
 
-Base = declarative_base(metadata=MetaData(schema="public"))
+# Declarative base, async engine and ORM models moved to app/db/* (Phase 1, Slice 5).
+# Imported back here so existing db_com call sites — and the migrate_db.py ops script
+# (from db_com import AsyncSession, User, engine, logger, select) — keep working unchanged.
+from app.db.base import Base
 
-
-host, password, database, user, schema = map(
-    os.getenv, ["HOST", "PASSWORD", "DATABASE", "USER", "SCHEMA"]
+# These names are re-exported for external consumers (bot_handlers/tasks/migrate_db); some are
+# not referenced inside db_com itself, so the noqa keeps ruff from stripping them.
+from app.db.models import (  # noqa: F401
+    Payment,
+    Subscription,
+    TelegramStarsPayment,
+    User,
+    UserStates,
 )
-
-engine = create_async_engine(
-    f"postgresql+asyncpg://{user}:{password}@{host}/{database}",
-    pool_pre_ping=True,
-    connect_args={"timeout": 5},  # быстро падать, а не висеть, если БД недоступна
-)
+from app.db.session import engine
 
 # ----------------------------
 # Media disk cache utilities
@@ -346,81 +338,8 @@ def get_country_subscription_mapping() -> dict[str, dict[str, str]]:
     }
 
 
-class UserStates(StatesGroup):
-    mail = State()
-
-
-# Модель таблицы пользователей
-class User(Base):
-    __tablename__ = "users"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    telegram_id = Column(BigInteger, unique=True, nullable=False)
-    notify = Column(Boolean, nullable=False, default=False)
-    username = Column(String, nullable=True)
-    searched_username = Column(String, nullable=True)
-    first_name = Column(String, nullable=True)
-    last_name = Column(String, nullable=True)
-    language_code = Column(String, nullable=True)  # Новый столбец для языка пользователя
-    ip_address = Column(String, nullable=True)  # IP адрес пользователя для определения страны
-    country_code = Column(String, nullable=True)  # Код страны, определенный по IP
-    stories_id = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    blocked = Column(Boolean, default=False)
-    subscription = Column(
-        DateTime, nullable=True
-    )  # Столбец для хранения информации о подписке (дата и время)
-    trial_notify_attempts = Column(
-        Integer, nullable=True, default=3
-    )  # Количество пробных попыток уведомлений
-    last_activity = Column(DateTime, nullable=True)  # Последняя активность пользователя в API
-
-
-class Payment(Base):
-    __tablename__ = "payments"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, nullable=False)
-    out_sum = Column(String, nullable=False)
-    inv_id = Column(String, nullable=False)
-    fee = Column(String, nullable=True)
-    email = Column(String, nullable=True)
-    payment_method = Column(String, nullable=True)
-    inc_curr_label = Column(String, nullable=True)
-    signature_value = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    status = Column(String, nullable=True)  # success, failed, etc
-    raw_data = Column(JSON, nullable=True)  # для хранения всех пришедших данных
-
-
-class Subscription(Base):
-    __tablename__ = "subscriptions"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    country_code = Column(String, nullable=False, unique=True)
-    language_code = Column(String, nullable=True)
-    price = Column(String, nullable=False)
-    currency = Column(String, nullable=False)
-    description = Column(String, nullable=False)
-    stars_amount = Column(Integer, nullable=True)  # Цена в Telegram Stars
-    active = Column(Boolean, nullable=False, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-
-class TelegramStarsPayment(Base):
-    __tablename__ = "telegram_stars_payments"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    payment_id = Column(String, nullable=False, unique=True)  # Уникальный ID платежа
-    user_id = Column(BigInteger, nullable=False)  # Telegram ID пользователя
-    stars_amount = Column(Integer, nullable=False)  # Количество Stars
-    original_price = Column(Float, nullable=False)  # Оригинальная цена в другой валюте
-    original_currency = Column(String, nullable=False)  # Оригинальная валюта (USD, RUB и т.д.)
-    status = Column(String, nullable=False, default="pending")  # pending, success, failed
-    invoice_payload = Column(String, nullable=True)  # Payload инвойса
-    telegram_charge_id = Column(String, nullable=True)  # ID транзакции от Telegram
-    provider_charge_id = Column(String, nullable=True)  # ID от провайдера платежей
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+# UserStates and the ORM models (User / Payment / Subscription / TelegramStarsPayment) moved
+# to app/db/* in Phase 1, Slice 5 and are imported near the top of this module.
 
 
 # Функция для создания таблиц
