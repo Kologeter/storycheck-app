@@ -62,3 +62,11 @@ def test_create_invoice_returns_link(client, monkeypatch):
 def test_telegram_stars_statistics_requires_admin(client):
     """payments router mounted: the stars statistics route is fail-closed (403) without admin."""
     assert client.get("/api/payment/telegram-stars/statistics").status_code == 403
+
+
+def test_payment_ws_connect_and_disconnect(client):
+    """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
+    with client.websocket_connect("/ws/payment/777"):
+        pass
+    with client.websocket_connect("/api/payment/status"):
+        pass
