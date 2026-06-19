@@ -1,4 +1,3 @@
-import asyncio
 import hashlib  # Add hashlib
 
 # from aiogram.fsm.context import FSMContext # Если не используется в main.py напрямую, можно убрать
@@ -49,14 +48,12 @@ from app.api.deps import (  # noqa: F401
     require_telegram_user,
 )
 from app.schemas.invoice import InvoiceRequest, InvoiceResponse
-from app.schemas.user import DetailUser, GetUser
 
 # Импортируем router из нового файла bot_handlers.py
 from bot_handlers import create_router
 
 # ИСПРАВЛЕНО: Импорт Celery из отдельного файла для избежания циклических импортов
 from celery_config import celery_app
-from conn_to_story import detail_req_to_storyviewer_sync
 from constants import ADMIN_IDS, SITE_URL, WHITE_LIST_IPS_ROBOKASSA
 from db_com import (
     check_user_subscription,
@@ -74,24 +71,15 @@ from db_com import (
     save_payment,
     save_telegram_stars_payment,
     save_ton_transaction,
-    save_user,
     select_user,
     update_telegram_stars_payment_status,
     update_user_activity,
-    update_user_stories_async,
     update_user_subscription,
-    write_to_db_searched_users,
 )
-from instagram_direct import get_instagram_stories_direct
 from logger_config import logger
 
 # Импортируем роутер stars для обработки платежей
 from stars import router as stars_router
-from storynavigationapi import (
-    detail_req_to_storynavigation_sync,
-    get_stories_with_fallback,
-    get_user_highlights_with_profile,
-)
 
 
 def convert_stars_to_usd(stars_amount: int) -> float:
@@ -652,36 +640,7 @@ async def create_invoice(
 # /api/user/notify moved to app/api/routers/users.py (Phase 1, Slice 11).
 
 
-@app.post("/api/detail")
-async def get_detail(req_info_detail: DetailUser):
-    logger.info(
-        f"Запрос деталей для пользователя {req_info_detail.user_id}, highlight_id: {req_info_detail.highlight_id}"
-    )
-
-    # Обновляем активность пользователя
-    await update_user_activity(req_info_detail.user_id)
-
-    # Проверяем переменную окружения test
-    if os.getenv("test") == "true":
-        # Используем новую функцию для storynavigation.com
-        info_storyviewer = await detail_req_to_storynavigation_sync(
-            req_info_detail.user_id, req_info_detail.highlight_id, req_info_detail.username
-        )
-        # Проверяем результат
-        if info_storyviewer is None:
-            # Все прокси завершились ошибкой или возникла другая проблема
-            logger.warning(
-                f"Не удалось получить детали для {req_info_detail.username} из storynavigation.com, возвращаем пустой результат"
-            )
-            return {"items": []}
-    else:
-        # Используем обычную функцию для storyviewer.com
-        info_storyviewer = await detail_req_to_storyviewer_sync(
-            req_info_detail.user_id, req_info_detail.highlight_id, req_info_detail.username
-        )
-
-    logger.debug(f"Ответ от storyviewer: {info_storyviewer}")
-    return info_storyviewer
+# /api/detail moved to app/api/routers/stories.py (Phase 1, Slice 11).
 
 
 @app.post("/api/webhook")
@@ -3430,143 +3389,7 @@ async def activate_subscription_for_ton_payment(user_id: int, amount_usd: float)
 # circuit-breaker routes moved to app/api/routers/diagnostics.py (Phase 1, Slice 11).
 
 
-@app.post("/api/gethighlights")
-async def get_highlights(req_info: GetUser, request: Request):
-    """
-    Получает highlights (основные моменты) и stories пользователя Instagram
-
-    Args:
-        req_info: Объект с полями user_id и searched_username
-
-    Returns:
-        dict: Профиль пользователя, его highlights и stories в едином объекте
-    """
-    # Проверяем что username не пустой
-    if not req_info.searched_username:
-        logger.warning("Получен пустой username для highlights")
-        return {"error": "Username cannot be empty", "status": "invalid_input"}
-
-    username = req_info.searched_username.strip()
-    logger.info(f"🎯 Запрос highlights и stories для пользователя: {username}")
-
-    # Проверяем rate limiting
-    if not rate_limiter.is_allowed(
-        req_info.user_id, "highlights", window_seconds=60, max_requests=10
-    ):
-        logger.warning(
-            f"Rate limit превышен для пользователя {req_info.user_id} на endpoint highlights"
-        )
-        return {"error": "Rate limit exceeded", "status": "rate_limited"}
-
-    # Обновляем активность пользователя
-    await update_user_activity(req_info.user_id)
-
-    # Максимальное количество попыток
-    max_retries = int(os.getenv("API_MAX_RETRIES", "3"))
-
-    for attempt in range(1, max_retries + 1):
-        try:
-            logger.info(f"Попытка {attempt}/{max_retries} получения highlights для {username}")
-
-            # Получаем highlights
-            highlights_info = await get_user_highlights_with_profile(username)
-
-            if highlights_info and highlights_info.get("user_info") is not None:
-                logger.info(f"✅ Успешно получены highlights для {username} (попытка {attempt})")
-
-                # Получаем также stories пользователя для совместимости с фронтендом
-                stories = []
-                try:
-                    logger.info(f"📚 Получение stories для {username}")
-
-                    # Используем ту же логику что и в /api/getstory
-                    if os.getenv("test") == "false":
-                        stories_info = await get_instagram_stories_direct(username)
-                    else:
-                        stories_info = await get_stories_with_fallback(username)
-
-                    if stories_info and stories_info.get("stories"):
-                        stories = stories_info.get("stories", [])
-                        logger.info(f"✅ Получено {len(stories)} stories для {username}")
-
-                        # Сохранение в БД как в /api/getstory
-                        await write_to_db_searched_users(username, req_info.user_id)
-                        await update_user_stories_async(req_info.user_id, stories_info)
-                    else:
-                        # Fallback через get_stories_with_fallback если первый способ не сработал
-                        logger.info(
-                            f"🔄 Fallback: получение stories через get_stories_with_fallback для {username}"
-                        )
-                        fallback_stories_info = await get_stories_with_fallback(username)
-                        if fallback_stories_info and fallback_stories_info.get("stories"):
-                            stories = fallback_stories_info.get("stories", [])
-                            logger.info(
-                                f"✅ Fallback: получено {len(stories)} stories для {username}"
-                            )
-
-                            # Сохранение в БД
-                            await write_to_db_searched_users(username, req_info.user_id)
-                            await update_user_stories_async(req_info.user_id, fallback_stories_info)
-                        else:
-                            logger.warning(
-                                f"⚠️ Не удалось получить stories для {username} (все способы)"
-                            )
-
-                except Exception as e:
-                    logger.warning(f"⚠️ Ошибка при получении stories для {username}: {e}")
-
-                # Объединяем результаты в структуре, ожидаемой фронтендом
-                combined_result = {
-                    "user_info": highlights_info.get("user_info", {}),
-                    "highlights": highlights_info.get("highlights", []),
-                    "stories": stories,
-                }
-
-                # Сохранение пользователя в БД
-                await save_user(
-                    req_info.user_id,
-                    combined_result.get("user_info", {}).get("username"),
-                    "",  # first_name
-                    "",  # last_name
-                    "",  # language_code
-                    get_client_ip(dict(request.headers)),
-                )
-
-                logger.info(
-                    f"🎉 Успешно получены данные для {username}: {len(combined_result['highlights'])} highlights, {len(combined_result['stories'])} stories"
-                )
-                return combined_result
-            else:
-                logger.warning(
-                    f"Нет данных highlights для пользователя {username} (попытка {attempt})"
-                )
-                if attempt < max_retries:
-                    await asyncio.sleep(2)
-                    continue
-                return {"error": "No highlights data found", "status": "not_found"}
-
-        except Exception as e:
-            logger.error(
-                f"Ошибка при получении highlights для {username}: {str(e)} (попытка {attempt})"
-            )
-
-            # Проверяем на circuit breaker ошибки
-            if "Circuit breaker" in str(e):
-                return {
-                    "error": "Service temporarily unavailable for this user",
-                    "status": "circuit_breaker_open",
-                    "retry_after": 300,  # 5 минут
-                }
-
-            if attempt < max_retries:
-                await asyncio.sleep(2)
-                continue
-            return {"error": str(e), "status": "error"}
-
-    return {
-        "error": "Failed to get highlights after maximum retries",
-        "status": "max_retries_exceeded",
-    }
+# /api/gethighlights moved to app/api/routers/stories.py (Phase 1, Slice 11).
 
 
 # Убрал main() и periodic_task(), так как FastAPI запускается через uvicorn,
