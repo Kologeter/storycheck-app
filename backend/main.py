@@ -2261,63 +2261,9 @@ async def telegram_stars_payment_result_post(request: Request):
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
-async def activate_subscription_for_stars_payment(user_id: int, amount_usd: float):
-    """
-    Активирует подписку для пользователя после подтвержденного Telegram Stars платежа.
-    """
-    try:
-        user = await select_user(user_id)
-        if not user:
-            logger.error(
-                f"Пользователь {user_id} не найден при активации подписки (Telegram Stars)"
-            )
-            return
-
-        # Проверяем, есть ли уже активная подписка
-        if await check_user_subscription(user_id):
-            logger.info(f"У пользователя {user_id} уже есть активная подписка")
-            return
-
-        # Активируем подписку
-        subscription_end_date = datetime.utcnow() + timedelta(days=PROBATION_PERIOD_DAYS)
-        await update_user_subscription(user_id, subscription_end_date)
-
-        # Отправляем уведомление пользователю
-        language_code = user.language_code or "en"
-        messages = {
-            "ru": f"⭐ Поздравляем! Ваша подписка активирована на {PROBATION_PERIOD_DAYS} дней до {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. Спасибо за использование Telegram Stars!",
-            "en": f"⭐ Congratulations! Your subscription has been activated for {PROBATION_PERIOD_DAYS} days until {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. Thank you for using Telegram Stars!",
-            "es": f"⭐ ¡Felicitaciones! Tu suscripción ha sido activada por {PROBATION_PERIOD_DAYS} días hasta el {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. ¡Gracias por usar Telegram Stars!",
-            "it": f"⭐ Congratulazioni! Il tuo abbonamento è stato attivato per {PROBATION_PERIOD_DAYS} giorni fino al {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. Grazie per aver usato Telegram Stars!",
-            "uz": f"⭐ Табриклаймиз! Сизнинг обунангиз {PROBATION_PERIOD_DAYS} кунга {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC гача фаоллаштирилди. Telegram Stars ишлатганингиз учун рахмат!",
-        }
-
-        message = messages.get(language_code, messages["en"])
-
-        try:
-            await bot.send_message(chat_id=user_id, text=message)
-            logger.info(
-                f"Отправлено уведомление о подписке пользователю {user_id} (Telegram Stars)"
-            )
-        except Exception as e:
-            logger.error(f"Не удалось отправить уведомление пользователю {user_id}: {e}")
-            await handle_bot_blocked_error(user_id, e)
-
-        # Отправляем WebSocket уведомление
-        success_message = f"Telegram Stars payment successful! Your subscription is activated until {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC."
-
-        await manager.send_payment_success(user_id, success_message)
-        await manager.broadcast_payment_success(success_message)
-
-        logger.info(
-            f"Подписка активирована для пользователя {user_id} до {subscription_end_date} (Telegram Stars)"
-        )
-
-    except Exception as e:
-        logger.error(
-            f"Ошибка при активации подписки для пользователя {user_id} (Telegram Stars): {e}"
-        )
-        raise
+# activate_subscription_for_stars_payment moved to app/services/payment_service.py (Phase 1);
+# imported below for the payment-webhook routes still inline in this module.
+from app.services.payment_service import activate_subscription_for_stars_payment  # noqa: F401, E402
 
 
 @app.post("/api/ton-payment")
