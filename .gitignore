@@ -29,7 +29,7 @@ coverage/
 
 # ── Logs & runtime ───────────────────────────────────────────────────────────
 *.log
-logs.txt
+logs.txt*
 celery.log
 
 # ── Archives & build artifacts ───────────────────────────────────────────────
