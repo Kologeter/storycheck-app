@@ -2656,32 +2656,13 @@ async def is_payment_processed(inv_id: str) -> bool:
             return False
 
 
-async def get_subscription_by_country(country_code: str):
-    """Получает подписку по коду страны"""
-    async with AsyncSession(engine) as session:
-        result = await session.execute(
-            select(Subscription)
-            .where(Subscription.country_code == country_code.upper(), Subscription.active == True)
-            .limit(1)  # Добавляем limit для дополнительной защиты
-        )
-        return result.scalars().first()  # Безопасное получение первой записи
-
-
-async def get_subscription_by_language(language_code: str):
-    """Устаревшая функция для совместимости. Теперь ищет по country_code"""
-    async with AsyncSession(engine) as session:
-        result = await session.execute(
-            select(Subscription)
-            .where(Subscription.language_code == language_code.lower(), Subscription.active == True)
-            .limit(1)  # Ограничиваем до одной записи
-        )
-        return result.scalars().first()  # Возвращаем первую найденную запись или None
-
-
-async def get_all_subscriptions():
-    async with AsyncSession(engine) as session:
-        result = await session.execute(select(Subscription).where(Subscription.active == True))
-        return result.scalars().all()
+# Subscription read functions moved to app/repositories/subscription_repo.py (Phase 1, Slice 7);
+# re-exported here so existing call sites keep working.
+from app.repositories.subscription_repo import (  # noqa: F401
+    get_all_subscriptions,
+    get_subscription_by_country,
+    get_subscription_by_language,
+)
 
 
 async def create_subscription(language_code: str, price: str, currency: str, description: str):
