@@ -2,13 +2,11 @@ import asyncio
 import hashlib  # Add hashlib
 
 # from aiogram.fsm.context import FSMContext # Если не используется в main.py напрямую, можно убрать
-import hmac
 import ipaddress
 import json
 import logging
 import os
 import time  # Add time
-from collections import defaultdict
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta  # Add timedelta
 from typing import Any
@@ -30,7 +28,6 @@ from fastapi import (
     Body,
     Depends,
     FastAPI,
-    Header,
     HTTPException,
     Request,
     WebSocket,
@@ -42,6 +39,15 @@ from pydantic import BaseModel, ValidationError, validator
 # from aiogram.filters import Command # Если не используется в main.py напрямую
 from starlette.middleware.cors import CORSMiddleware
 
+# Простая защита от спама запросов
+# Rate limiter, admin auth and the Telegram-initData dependency moved to app/api/deps.py
+# (Phase 1); re-exported so existing references (Depends(require_admin), rate_limiter.*) resolve.
+from app.api.deps import (  # noqa: F401
+    SimpleRateLimiter,
+    rate_limiter,
+    require_admin,
+    require_telegram_user,
+)
 from app.schemas.invoice import InvoiceRequest, InvoiceResponse
 from app.schemas.user import DetailUser, GetUser, InitData, NotifyData
 
@@ -92,51 +98,6 @@ from storynavigationapi import (
     get_user_highlights_with_profile,
     reset_circuit_breaker,
 )
-
-
-# Простая защита от спама запросов
-class SimpleRateLimiter:
-    def __init__(self):
-        self.requests = defaultdict(list)
-        self.cache = {}  # Кеш для некоторых эндпоинтов
-
-    def is_allowed(
-        self, user_id: int, endpoint: str, window_seconds: int = 10, max_requests: int = 5
-    ) -> bool:
-        """Проверяет, разрешен ли запрос (простой rate limiting)"""
-        now = time.time()
-        key = f"{user_id}:{endpoint}"
-
-        # Убираем старые запросы
-        self.requests[key] = [
-            req_time for req_time in self.requests[key] if now - req_time < window_seconds
-        ]
-
-        # Проверяем лимит
-        if len(self.requests[key]) >= max_requests:
-            return False
-
-        # Добавляем текущий запрос
-        self.requests[key].append(now)
-        return True
-
-    def get_cached(self, cache_key: str) -> Any | None:
-        """Получает данные из кеша"""
-        if cache_key in self.cache:
-            data, timestamp = self.cache[cache_key]
-            # Кеш действителен 5 секунд
-            if time.time() - timestamp < 5:
-                return data
-            else:
-                del self.cache[cache_key]
-        return None
-
-    def set_cache(self, cache_key: str, data: Any):
-        """Сохраняет данные в кеш"""
-        self.cache[cache_key] = (data, time.time())
-
-
-rate_limiter = SimpleRateLimiter()
 
 
 def convert_stars_to_usd(stars_amount: int) -> float:
@@ -572,16 +533,7 @@ from app.core.metrics import setup_metrics
 
 setup_metrics(app)
 
-# Аутентификация админских HTTP-эндпоинтов по токену из ADMIN_API_TOKEN.
-# Токен передаётся в заголовке X-Admin-Token. Если ADMIN_API_TOKEN не задан —
-# доступ закрыт (fail-closed), чтобы /api/admin/* не торчали открытыми.
-ADMIN_API_TOKEN = os.getenv("ADMIN_API_TOKEN", "")
-
-
-def require_admin(x_admin_token: str = Header(default="")):
-    if not ADMIN_API_TOKEN or not hmac.compare_digest(x_admin_token or "", ADMIN_API_TOKEN):
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return True
+# require_admin moved to app/api/deps.py (Phase 1), imported above.
 
 
 # --- On-chain проверка TON-платежей ---

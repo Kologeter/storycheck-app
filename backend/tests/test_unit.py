@@ -70,19 +70,26 @@ def test_stars_invoice_response_shape():
 
 
 def test_require_admin_blocks_when_token_unset(monkeypatch):
-    monkeypatch.setattr("main.ADMIN_API_TOKEN", "")
+    # require_admin now reads settings().admin_api_token (Phase 1, app/api/deps.py).
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings(), "admin_api_token", "")
     with pytest.raises(HTTPException) as exc:
         require_admin(x_admin_token="anything")
     assert exc.value.status_code == 403
 
 
 def test_require_admin_allows_matching_token(monkeypatch):
-    monkeypatch.setattr("main.ADMIN_API_TOKEN", "s3cret")
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings(), "admin_api_token", "s3cret")
     assert require_admin(x_admin_token="s3cret") is True
 
 
 def test_require_admin_rejects_wrong_token(monkeypatch):
-    monkeypatch.setattr("main.ADMIN_API_TOKEN", "s3cret")
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings(), "admin_api_token", "s3cret")
     with pytest.raises(HTTPException):
         require_admin(x_admin_token="wrong")
 
