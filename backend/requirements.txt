@@ -20,6 +20,9 @@ frozenlist==1.5.0
 greenlet==3.1.1
 h11==0.14.0
 idna==3.10
+# instaloader is pinned to a specific upstream commit (not a PyPI release) because the
+# scraper relies on fixes that were unreleased at the time. The hash makes the build
+# reproducible. Revisit when a PyPI release contains the required changes.
 instaloader @ git+https://github.com/instaloader/instaloader.git@773083230eddcebc321cef55c7526ccae923cae0
 magic-filter==1.0.12
 multidict==6.2.0

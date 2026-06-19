@@ -1,0 +1,15 @@
+# Development & CI tooling (not needed at runtime).
+# Install with:  pip install -r requirements.txt -r requirements-dev.txt
+-r requirements.txt
+
+# Lint + format (replaces flake8/black/isort/pyflakes)
+ruff==0.9.6
+# Static type checking
+mypy==1.15.0
+# Security SAST + dependency audit
+bandit==1.8.2
+pip-audit==2.8.0
+# Tests & coverage
+pytest-cov==6.0.0
+# Git hooks
+pre-commit==4.1.0
