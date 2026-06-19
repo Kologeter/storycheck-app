@@ -8,7 +8,6 @@ import os
 import time  # Add time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta  # Add timedelta
-from typing import Any
 
 # from starlette.requests import Request # Request is already imported from fastapi
 import stripe  # Добавляем Stripe SDK
@@ -28,7 +27,7 @@ from fastapi import (
     Request,
 )
 from fastapi.responses import JSONResponse, PlainTextResponse
-from pydantic import BaseModel, ValidationError, validator
+from pydantic import ValidationError
 
 # from aiogram.filters import Command # Если не используется в main.py напрямую
 from starlette.middleware.cors import CORSMiddleware
@@ -200,241 +199,21 @@ hello_inline_keyboard = InlineKeyboardMarkup(
 # ИСПРАВЛЕНО: Celery app теперь импортируется из celery_config.py
 
 
-# Модель для входящих данных запроса на создание платежа Robokassa
-class CreateRobokassaPayment(BaseModel):
-    user_id: int
-    description: str
-    price: float
-    currency: str
-    country: str
-    language: str
-    culture: str = "en"  # Добавляем параметр Culture с дефолтным значением
-    encoding: str = "utf-8"  # Добавляем параметр Encoding с дефолтным значением
-
-    class Config:
-        schema_extra = {
-            "example": {
-                "user_id": 123456789,
-                "description": "Подписка на StoryCheck",
-                "price": 190.00,
-                "currency": "RUB",
-                "country": "RU",
-                "language": "ru",
-                "culture": "ru",
-                "encoding": "utf-8",
-            }
-        }
-
-    @validator("price")
-    def validate_price(cls, v):
-        if v <= 0:
-            raise ValueError("Цена должна быть положительным числом")
-        return v
-
-    @validator("currency")
-    def validate_currency(cls, v):
-        # Поддерживаемые валюты Robokassa
-        supported_currencies = [
-            "RUB",
-            "EUR",
-            "USD",
-            "KZT",
-            "BYN",
-            "UAH",
-            "UZS",
-            "TRY",
-            "BRL",
-            "AED",
-            "SAR",
-            "GBP",
-            "CAD",
-            "AUD",
-            "SEK",
-            "NOK",
-            "DKK",
-        ]
-        if v.upper() not in supported_currencies:
-            raise ValueError(
-                f"Неподдерживаемая валюта: {v}. Поддерживаемые: {supported_currencies}"
-            )
-        return v.upper()
-
-    @validator("country")
-    def validate_country(cls, v):
-        if not v or len(v) != 2:
-            raise ValueError("Код страны должен содержать 2 символа")
-        return v.upper()
-
-    @validator("language")
-    def validate_language(cls, v):
-        supported_languages = ["ru", "en", "es", "de", "fr", "it", "pt-br", "tr", "uz", "ar", "uk"]
-        if v.lower() not in supported_languages:
-            raise ValueError(f"Неподдерживаемый язык: {v}. Поддерживаемые: {supported_languages}")
-        return v.lower()
-
-
-# Модель для входящих данных запроса на создание платежа Stripe
-class CreateStripePayment(BaseModel):
-    user_id: int
-    description: str
-    price: float
-    currency: str
-    country: str
-    language: str
-
-    class Config:
-        schema_extra = {
-            "example": {
-                "user_id": 123456789,
-                "description": "StoryCheck Subscription",
-                "price": 2.99,
-                "currency": "USD",
-                "country": "US",
-                "language": "en",
-            }
-        }
-
-    @validator("price")
-    def validate_price(cls, v):
-        if v <= 0:
-            raise ValueError("Цена должна быть положительным числом")
-        return v
-
-    @validator("currency")
-    def validate_currency(cls, v):
-        # Поддерживаемые валюты Stripe (основные)
-        supported_currencies = [
-            "USD",
-            "EUR",
-            "GBP",
-            "CAD",
-            "AUD",
-            "RUB",
-            "UAH",
-            "TRY",
-            "BRL",
-            "AED",
-            "SAR",
-            "SEK",
-            "NOK",
-            "DKK",
-        ]
-        if v.upper() not in supported_currencies:
-            raise ValueError(
-                f"Неподдерживаемая валюта: {v}. Поддерживаемые: {supported_currencies}"
-            )
-        return v.upper()
-
-    @validator("country")
-    def validate_country(cls, v):
-        if not v or len(v) != 2:
-            raise ValueError("Код страны должен содержать 2 символа")
-        return v.upper()
-
-    @validator("language")
-    def validate_language(cls, v):
-        supported_languages = ["ru", "en", "es", "de", "fr", "it", "pt-br", "tr", "uz", "ar", "uk"]
-        if v.lower() not in supported_languages:
-            raise ValueError(f"Неподдерживаемый язык: {v}. Поддерживаемые: {supported_languages}")
-        return v.lower()
-
-
-# Модель для входящих данных запроса на создание платежа TON
-class CreateTelegramStarsInvoice(BaseModel):
-    user_id: int
-    payment_id: str
-    title: str
-    description: str
-    photo_url: str | None = None
-    price: float
-    currency: str = "USD"
-    stars_amount: int | None = None
-    payload: str | None = None
-
-
-class TelegramStarsInvoiceResponse(BaseModel):
-    invoice_link: str
-    payment_id: str
-    stars_amount: int
-
-
-class TonPaymentNotification(BaseModel):
-    user_id: int
-    payment_id: str
-    transaction: dict[str, Any]
-    amount: float | None = None
-    price: float | None = None
-    currency: str = "TON"
-    status: str | None = None
-    wallet_address: str | None = None
-    payment_type: str | None = None
-    timestamp: int | None = None
-
-
-class TonTransactionStatusRequest(BaseModel):
-    transaction_hash: str
-    user_id: int
-
-
-class TonTransactionStatusResponse(BaseModel):
-    status: str
-    transaction_hash: str
-    block_id: str | None = None
-    timestamp: int | None = None
-    amount: str | None = None
-    fee: str | None = None
-
-
-class CreateTonPayment(BaseModel):
-    user_id: int
-    description: str
-    price: float
-    currency: str = "TON"
-    country: str
-    language: str
-
-    class Config:
-        schema_extra = {
-            "example": {
-                "user_id": 123456789,
-                "description": "StoryCheck Subscription",
-                "price": 1.5,
-                "currency": "TON",
-                "country": "RU",
-                "language": "ru",
-            }
-        }
-
-    @validator("price")
-    def validate_price(cls, v):
-        if v <= 0:
-            raise ValueError("Цена должна быть положительным числом")
-        return v
-
-    @validator("currency")
-    def validate_currency(cls, v):
-        # Для TON Connect поддерживается только TON
-        if v.upper() != "TON":
-            raise ValueError("Для TON Connect поддерживается только валюта TON")
-        return v.upper()
-
-    @validator("country")
-    def validate_country(cls, v):
-        if not v or len(v) != 2:
-            raise ValueError("Код страны должен содержать 2 символа")
-        return v.upper()
-
-    @validator("language")
-    def validate_language(cls, v):
-        supported_languages = ["ru", "en", "es", "de", "fr", "it", "pt-br", "tr", "uz", "ar", "uk"]
-        if v.lower() not in supported_languages:
-            raise ValueError(f"Неподдерживаемый язык: {v}. Поддерживаемые: {supported_languages}")
-        return v.lower()
-
+# Payment schemas moved to app/schemas/payment.py (Phase 1, Slice 4c); imported here because
+# the payment routes (still inline below) use them.
+from app.schemas.payment import (  # noqa: F401
+    CreateRobokassaPayment,
+    CreateStripePayment,
+    CreateTelegramStarsInvoice,
+    CreateTonPayment,
+    TelegramStarsInvoiceResponse,
+    TonPaymentNotification,
+    TonTransactionStatusRequest,
+    TonTransactionStatusResponse,
+)
 
 # LanguageRequest / UserPriceRequest now live in app/schemas/user.py and are used by the
 # subscription router (Phase 1, Slice 11) — no longer imported here.
-
 # WebSocket ConnectionManager moved to app/services/notification_service.py (Phase 1);
 # re-exported so `from main import ConnectionManager, manager` (conftest/tests) keeps working.
 from app.services.notification_service import ConnectionManager, manager  # noqa: F401
