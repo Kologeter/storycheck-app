@@ -3989,49 +3989,12 @@ async def get_pending_telegram_stars_payments(limit: int = 100):
         return []
 
 
-# Функции для конвертации валют Telegram Stars
-def convert_usd_to_stars(usd_amount: float) -> int:
-    """
-    Конвертирует USD в Telegram Stars.
-    Согласно документации Telegram: 1 USD ≈ 77 Stars
-    """
-    STARS_PER_USD = 77
-    return max(1, round(usd_amount * STARS_PER_USD))
-
-
-def convert_price_to_stars(price: str, currency: str) -> int:
-    """
-    Конвертирует цену в любой валюте в Telegram Stars через USD
-    """
-    # Примерные курсы валют к USD (в реальном приложении лучше использовать API курсов)
-    currency_to_usd_rates = {
-        "USD": 1.0,
-        "EUR": 1.1,
-        "GBP": 1.25,
-        "RUB": 0.011,
-        "BYN": 0.39,
-        "KZT": 0.002,
-        "TRY": 0.037,
-        "UZS": 0.000081,
-        "UAH": 0.027,
-        "BRL": 0.2,
-        "AED": 0.27,
-        "SAR": 0.27,
-        "CAD": 0.74,
-        "AUD": 0.67,
-        "SEK": 0.095,
-        "NOK": 0.093,
-        "DKK": 0.15,
-    }
-
-    try:
-        price_float = float(price)
-        rate = currency_to_usd_rates.get(currency.upper(), 1.0)
-        usd_amount = price_float * rate
-        return convert_usd_to_stars(usd_amount)
-    except (ValueError, TypeError):
-        # Если не удается конвертировать, возвращаем минимальное количество Stars
-        return 1
+# Stars currency conversion moved to app/services/subscription_service.py (Phase 1/2);
+# re-exported here so existing call sites keep working.
+from app.services.subscription_service import (  # noqa: F401
+    convert_price_to_stars,
+    convert_usd_to_stars,
+)
 
 
 async def _update_existing_subscriptions_stars_amount(conn):
