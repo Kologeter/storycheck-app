@@ -12,3 +12,10 @@ def test_reset_circuit_breaker_requires_admin(client):
     """Without a valid admin token the reset endpoint is fail-closed (403)."""
     resp = client.post("/api/reset-circuit-breaker", params={"username": "someone"})
     assert resp.status_code == 403
+
+
+def test_admin_routes_are_fail_closed_without_token(client):
+    """The admin router is mounted and every route is gated by require_admin (403)."""
+    assert client.get("/api/admin/expiring_subscriptions").status_code == 403
+    assert client.post("/api/admin/test_subscription_reminders").status_code == 403
+    assert client.get("/api/debug/headers").status_code == 403
