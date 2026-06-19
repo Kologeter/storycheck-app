@@ -12,7 +12,8 @@
 }
 
 /* Фиксация layout */
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   width: 100%;
@@ -63,7 +64,7 @@ html, body {
     padding: 0 8px;
     min-height: 52px;
   }
-  
+
   .header .logo span {
     font-size: 1.1rem !important;
   }
@@ -74,7 +75,7 @@ html, body {
     padding: 0 24px;
     min-height: 64px;
   }
-  
+
   .header .logo span {
     font-size: 1.3rem !important;
   }
@@ -245,27 +246,27 @@ html, body {
     max-width: 100%;
     margin: 0 auto;
   }
-  
+
   .content {
     padding: 50px 24px;
   }
-  
+
   .site-layout-content {
     padding: 24px;
   }
-  
+
   .faq-section {
     padding: 40px 24px;
   }
-  
+
   .footer {
     padding: 24px;
   }
-  
+
   .ant-card-head {
     padding: 24px !important;
   }
-  
+
   .ant-card-body {
     padding: 24px !important;
   }
@@ -275,11 +276,11 @@ html, body {
   .app-layout {
     max-width: 1200px;
   }
-  
+
   .content {
     padding: 50px 40px;
   }
-  
+
   .site-layout-content {
     padding: 32px;
   }
@@ -321,7 +322,7 @@ html, body {
   .ant-card-head {
     padding: 24px !important;
   }
-  
+
   .ant-card-body {
     padding: 24px !important;
   }
@@ -404,15 +405,21 @@ html, body {
 /* Анимация для премиум индикатора ускоренной загрузки */
 @keyframes pulse {
   0% {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15), 0 0 0 0 var(--tg-theme-button-color);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.15),
+      0 0 0 0 var(--tg-theme-button-color);
     opacity: 1;
   }
   50% {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15), 0 0 0 8px rgba(36, 129, 204, 0.3);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.15),
+      0 0 0 8px rgba(36, 129, 204, 0.3);
     opacity: 0.9;
   }
   100% {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15), 0 0 0 0 var(--tg-theme-button-color);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.15),
+      0 0 0 0 var(--tg-theme-button-color);
     opacity: 1;
   }
 }
@@ -422,7 +429,7 @@ html, body {
 }
 
 .premium-loading-indicator::before {
-  content: "";
+  content: '';
   position: absolute;
   top: -2px;
   left: -2px;
@@ -433,4 +440,3 @@ html, body {
   z-index: -1;
   opacity: 0.6;
 }
-

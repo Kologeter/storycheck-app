@@ -387,11 +387,7 @@
       "contacts": {
         "title": "6. Contact Information",
         "content": "For questions regarding personal data processing, please contact:",
-        "items": [
-          "Email: {email}",
-          "Telegram: @your_support",
-          "Address: Your registered address"
-        ]
+        "items": ["Email: {email}", "Telegram: @your_support", "Address: Your registered address"]
       }
     }
   },
@@ -420,10 +416,7 @@
           "Premium technical support"
         ],
         "pricingTitle": "Service Pricing:",
-        "pricingList": [
-          "Free services: free of charge",
-          "Paid services: from $1.99"
-        ]
+        "pricingList": ["Free services: free of charge", "Paid services: from $1.99"]
       },
       "orderPlacement": {
         "title": "3. Order Placement and Service Delivery",
