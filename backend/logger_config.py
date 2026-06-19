@@ -1,28 +1,31 @@
+import gzip
+import logging
 import os
+import shutil
 from datetime import datetime
+from logging.handlers import TimedRotatingFileHandler
+
 import pytz
 from colorama import Fore, Style
-import logging
-from logging.handlers import TimedRotatingFileHandler
-import gzip
-import shutil
 
-ENVIRONMENT = os.getenv('ENVIRONMENT', 'production')  # 'development' или 'production'
-LOG_LEVEL = os.getenv('LOG_LEVEL', 'DEBUG').upper()
-LOG_TO_FILE = os.getenv('LOG_TO_FILE', 'true').lower() == 'true'
-LOG_FILE_PATH = os.getenv('LOG_FILE_PATH', 'logs.txt')
-LOG_FILE_LEVEL = os.getenv('LOG_FILE_LEVEL', LOG_LEVEL).upper()
-LOG_ROTATE_WHEN = os.getenv('LOG_ROTATE_WHEN', 'midnight')  # 'S','M','H','D','midnight','W0'-'W6'
-LOG_ROTATE_INTERVAL = int(os.getenv('LOG_ROTATE_INTERVAL', '1'))
-LOG_BACKUP_COUNT = int(os.getenv('LOG_BACKUP_COUNT', '7'))
-LOG_COMPRESS = os.getenv('LOG_COMPRESS', 'true').lower() == 'true'
+ENVIRONMENT = os.getenv("ENVIRONMENT", "production")  # 'development' или 'production'
+LOG_LEVEL = os.getenv("LOG_LEVEL", "DEBUG").upper()
+LOG_TO_FILE = os.getenv("LOG_TO_FILE", "true").lower() == "true"
+LOG_FILE_PATH = os.getenv("LOG_FILE_PATH", "logs.txt")
+LOG_FILE_LEVEL = os.getenv("LOG_FILE_LEVEL", LOG_LEVEL).upper()
+LOG_ROTATE_WHEN = os.getenv("LOG_ROTATE_WHEN", "midnight")  # 'S','M','H','D','midnight','W0'-'W6'
+LOG_ROTATE_INTERVAL = int(os.getenv("LOG_ROTATE_INTERVAL", "1"))
+LOG_BACKUP_COUNT = int(os.getenv("LOG_BACKUP_COUNT", "7"))
+LOG_COMPRESS = os.getenv("LOG_COMPRESS", "true").lower() == "true"
 
-moscow_tz = pytz.timezone('Europe/Moscow')
+moscow_tz = pytz.timezone("Europe/Moscow")
+
 
 class MoscowTimeFormatter(logging.Formatter):
     def formatTime(self, record, datefmt=None):
         dt = datetime.fromtimestamp(record.created, moscow_tz)
         return dt.strftime(datefmt or "%Y-%m-%d %H:%M:%S")
+
 
 class ColorFormatter(logging.Formatter):
     LEVEL_COLORS = {
@@ -38,6 +41,7 @@ class ColorFormatter(logging.Formatter):
         log_color = self.LEVEL_COLORS.get(record.levelname, "")
         record.msg = f"{log_color}{record.msg}{self.RESET}"
         return super().format(record)
+
 
 def setup_logger():
     # Настраиваем корневой логгер
@@ -59,7 +63,7 @@ def setup_logger():
     # Он всегда будет использовать LOG_LEVEL
     app_console_handler = logging.StreamHandler()
     app_console_handler.setFormatter(color_formatter)
-    app_console_handler.setLevel(LOG_LEVEL) # Устанавливаем уровень из переменной окружения
+    app_console_handler.setLevel(LOG_LEVEL)  # Устанавливаем уровень из переменной окружения
     logger.addHandler(app_console_handler)
 
     # Если ENVIRONMENT == "production", можно дополнительно настроить корневой логгер,
@@ -69,7 +73,7 @@ def setup_logger():
         # Этот обработчик для root_logger может иметь свой уровень, например INFO
         root_console_handler = logging.StreamHandler()
         root_console_handler.setFormatter(color_formatter)
-        root_console_handler.setLevel(logging.INFO) # Пример: корневой логгер в консоль пишет INFO
+        root_console_handler.setLevel(logging.INFO)  # Пример: корневой логгер в консоль пишет INFO
         root_logger.addHandler(root_console_handler)
 
     if LOG_TO_FILE:
@@ -89,7 +93,7 @@ def setup_logger():
                 return f"{default_name}.gz"
 
             def rotator(source: str, destination: str) -> None:
-                with open(source, 'rb') as sf, gzip.open(destination, 'wb') as df:
+                with open(source, "rb") as sf, gzip.open(destination, "wb") as df:
                     shutil.copyfileobj(sf, df)
                 try:
                     os.remove(source)
@@ -107,8 +111,9 @@ def setup_logger():
     # и командной строки (--loglevel=DEBUG) имели приоритет
     # celery_logger = logging.getLogger('celery')
     # celery_logger.setLevel(logging.INFO)
-    
+
     return logger
 
+
 # Создаем единственный экземпляр логгера
-logger = setup_logger() 
+logger = setup_logger()

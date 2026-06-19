@@ -1,16 +1,14 @@
-import os
+import logging
 from datetime import datetime
 
 import pytz
-
 from colorama import Fore, Style
-import logging
 
+ENVIRONMENT = "production"  # 'development' или 'production'
+LOG_LEVEL = "DEBUG"
 
-ENVIRONMENT = 'production'  # 'development' или 'production'
-LOG_LEVEL = 'DEBUG'
+moscow_tz = pytz.timezone("Europe/Moscow")
 
-moscow_tz = pytz.timezone('Europe/Moscow')
 
 class MoscowTimeFormatter(logging.Formatter):
     def formatTime(self, record, datefmt=None):
@@ -32,6 +30,7 @@ class ColorFormatter(logging.Formatter):
         log_color = self.LEVEL_COLORS.get(record.levelname, "")
         record.msg = f"{log_color}{record.msg}{self.RESET}"
         return super().format(record)
+
 
 def setup_logger():
     logger = logging.getLogger("app_logger")
@@ -60,5 +59,6 @@ def setup_logger():
     logger.addHandler(file_handler)
 
     return logger
+
 
 logger = setup_logger()
