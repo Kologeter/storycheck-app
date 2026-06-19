@@ -71,3 +71,42 @@ async def activate_subscription_for_stars_payment(user_id: int, amount_usd: floa
             f"Ошибка при активации подписки для пользователя {user_id} (Telegram Stars): {e}"
         )
         raise
+
+
+async def notify_admins_payment_failed(
+    out_sum: str, invid: str, user_id: int, reason: str, raw_data: dict | None = None
+):
+    """
+    Отправляет уведомление администраторам о неудачной оплате
+    """
+    try:
+        # Формируем сообщение для админов
+        admin_message = (
+            "🚨 <b>НЕУДАЧНАЯ ОПЛАТА ROBOKASSA</b>\n\n"
+            f"💰 <b>Сумма:</b> {out_sum}\n"
+            f"📝 <b>InvId:</b> {invid}\n"
+            f"👤 <b>Пользователь:</b> {user_id}\n"
+            f"❌ <b>Причина:</b> {reason}\n"
+            f"⏰ <b>Время:</b> {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC\n"
+        )
+
+        if raw_data:
+            admin_message += f"\n📋 <b>Данные:</b>\n<code>{raw_data}</code>"
+
+        # Отправляем всем администраторам
+        for admin_id in settings().admin_ids:
+            try:
+                await get_bot().send_message(
+                    chat_id=admin_id, text=admin_message, parse_mode="HTML"
+                )
+                logger.info(f"Уведомление о неудачной оплате отправлено администратору {admin_id}")
+            except Exception as e:
+                logger.error(f"Ошибка отправки уведомления администратору {admin_id}: {e}")
+                # Используем универсальную функцию для обработки блокировки
+                await handle_bot_blocked_error(admin_id, e)
+
+        return True
+
+    except Exception as e:
+        logger.error(f"Ошибка при отправке уведомлений администраторам о неудачной оплате: {e}")
+        return False

@@ -4,13 +4,21 @@ Starts with Telegram Stars invoice-link creation; the payment webhooks (robokass
 ton/stars) migrate here in later slices.
 """
 
+# This router is legacy glue over webhook payloads: Starlette FormData.get() is typed
+# UploadFile|str|None and request.client may be None, but Robokassa/Telegram send plain
+# string fields at runtime. Disable the resulting arg-type/union-attr/list-item noise here
+# (verbatim-faithful to the original main.py handlers).
+# mypy: disable-error-code="arg-type, union-attr, list-item"
+
+import hashlib
 import ipaddress
 import json
 import time
+from datetime import datetime, timedelta
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import ValidationError
 
 from app.api.deps import require_admin
@@ -24,11 +32,28 @@ from app.repositories.payment_repo import (
     save_telegram_stars_payment,
     update_telegram_stars_payment_status,
 )
+from app.repositories.subscription_repo import update_user_subscription
 from app.schemas.invoice import InvoiceRequest, InvoiceResponse
-from app.schemas.payment import CreateTelegramStarsInvoice, TelegramStarsInvoiceResponse
-from app.services.payment_service import activate_subscription_for_stars_payment
+from app.schemas.payment import (
+    CreateRobokassaPayment,
+    CreateTelegramStarsInvoice,
+    TelegramStarsInvoiceResponse,
+)
+from app.services.notification_service import manager
+from app.services.payment_service import (
+    activate_subscription_for_stars_payment,
+    notify_admins_payment_failed,
+)
 from app.services.subscription_service import convert_usd_to_stars
-from db_com import check_user_subscription, select_user, update_user_activity
+from db_com import (
+    check_user_subscription,
+    is_payment_processed,
+    save_payment,
+    select_user,
+    update_user_activity,
+)
+
+router = APIRouter(tags=["payments"])
 
 router = APIRouter(tags=["payments"])
 
@@ -386,3 +411,240 @@ async def telegram_stars_webhook(request: Request):
     except Exception as e:
         logger.error(f"Ошибка обработки Telegram Stars webhook: {e}")
         return JSONResponse(status_code=500, content={"ok": False})
+
+
+@router.post("/api/payment/robokassa/create")
+async def create_robokassa_payment(request: Request):
+    """
+    Генерирует параметры для оплаты через Robokassa на основе данных от фронтенда.
+    Использует переданные цену, валюту и описание.
+    """
+    # Получаем и валидируем данные
+    try:
+        raw_data = await request.json()
+        payment_data = CreateRobokassaPayment(**raw_data)
+    except ValidationError as e:
+        logger.error(f"Ошибка валидации платежных данных: {e.errors()}")
+        raise HTTPException(
+            status_code=422, detail={"message": "Validation error", "errors": e.errors()}
+        )
+    except Exception as e:
+        logger.error(f"Ошибка обработки запроса платежа: {e}")
+        raise HTTPException(status_code=400, detail="Invalid request data")
+
+    # Обновляем активность пользователя
+    await update_user_activity(payment_data.user_id)
+
+    # Проверяем подписку пользователя
+    user = await select_user(payment_data.user_id)
+    if user and await check_user_subscription(payment_data.user_id):
+        subscription_expires = user.subscription.isoformat() if user.subscription else None
+        logger.info(
+            f"Пользователь {payment_data.user_id} уже имеет активную подписку до {subscription_expires}"
+        )
+        return {
+            "status": "subscription_active",
+            "message": "У вас уже есть активная подписка",
+            "subscription_expires": subscription_expires,
+            "has_subscription": True,
+        }
+
+    # Проверяем конфигурацию Robokassa
+    if not settings().robokassa_merchant_login or not settings().robokassa_password_1:
+        logger.error("Не сконфигурированы учетные данные Robokassa")
+        raise HTTPException(status_code=500, detail="Robokassa credentials not configured")
+
+    # Создаем платеж
+    out_sum = payment_data.price
+    currency = payment_data.currency
+    description = payment_data.description
+    invid = int(time.time())
+    out_sum_str = f"{out_sum:.2f}"
+
+    # Формируем подпись
+    extra_params = {"Shp_userId": str(payment_data.user_id)}
+    extra_str = "".join(f":{k}={v}" for k, v in sorted(extra_params.items()))
+    hash_string = f"{settings().robokassa_merchant_login}:{out_sum_str}:{invid}:{currency}:{settings().robokassa_password_1}{extra_str}"
+    calculated_signature = hashlib.sha256(hash_string.encode("utf-8")).hexdigest().upper()
+
+    # Формируем параметры платежа
+    payment_params = {
+        "MerchantLogin": settings().robokassa_merchant_login,
+        "OutSum": out_sum_str,
+        "InvId": invid,
+        "Description": description,
+        "OutSumCurrency": currency,
+        "Shp_userId": payment_data.user_id,
+        "Culture": payment_data.culture,
+        "Encoding": "utf-8",
+        "SignatureValue": calculated_signature,
+    }
+
+    if settings().robokassa_is_test:
+        payment_params["IsTest"] = 1
+
+    logger.info(
+        f"Создан платеж Robokassa: InvId={invid}, Sum={out_sum} {currency}, User={payment_data.user_id}"
+    )
+    return payment_params
+
+
+@router.post("/api/payment/robokassa/webhook")
+async def robokassa_webhook(request: Request):
+    logger.info("Получен вебхук Robokassa.")
+    # Проверка IP адреса Robokassa
+    client_ip = request.headers.get("X-Forwarded-For", request.client.host)  # type: ignore[union-attr]
+    try:
+        client_ip_obj = ipaddress.ip_address(client_ip)
+        if str(client_ip_obj) not in settings().robokassa_ip_whitelist:
+            logger.warning(
+                f"Ненадёжный IP {client_ip_obj} не в белом списке Robokassa {settings().robokassa_ip_whitelist}"
+            )
+            # Уведомляем администраторов о подозрительном IP
+            await notify_admins_payment_failed(
+                out_sum="N/A",
+                invid="N/A",
+                user_id=0,
+                reason=f"Подозрительный IP {client_ip_obj} не в белом списке Robokassa",
+                raw_data={"ip": str(client_ip_obj), "headers": dict(request.headers)},
+            )
+            return PlainTextResponse("bad request", status_code=403)
+    except ValueError:
+        logger.warning(f"Некорректный IP адрес: {client_ip}")
+        return PlainTextResponse("bad request", status_code=400)
+
+    try:
+        form_data = await request.form()
+
+        # Извлекаем параметры из формы
+        out_sum = form_data.get("OutSum")
+        invid = form_data.get("InvId")
+        signature_value = form_data.get("SignatureValue")
+        shp_user_id = form_data.get("Shp_userId")  # Большая S!
+
+        logger.info(
+            f"Данные вебхука: OutSum={out_sum}, InvId={invid}, SignatureValue={signature_value}, Shp_userId={shp_user_id}"
+        )
+
+        if not all([out_sum, invid, signature_value]):
+            logger.warning("Недостаточно параметров в вебхуке Robokassa.")
+            # Уведомляем администраторов о неудачной оплате
+            await notify_admins_payment_failed(
+                out_sum=out_sum or "N/A",
+                invid=invid or "N/A",
+                user_id=int(shp_user_id) if shp_user_id else 0,
+                reason="Недостаточно параметров в webhook",
+                raw_data=dict(form_data),
+            )
+            return PlainTextResponse("bad sign", status_code=400)
+
+        # --- Вебхук: формирование строки для подписи строго по документации ---
+        extra_params = {}
+        if shp_user_id is not None:
+            extra_params["Shp_userId"] = str(shp_user_id)
+        extra_str = "".join(f":{k}={v}" for k, v in sorted(extra_params.items()))
+        hash_string_check = f"{out_sum}:{invid}:{settings().robokassa_password_2}{extra_str}"
+        # НЕ логируем hash_string_check — строка содержит ROBOKASSA_PASSWORD_2 (секрет).
+        calculated_signature = hashlib.sha256(hash_string_check.encode("utf-8")).hexdigest().upper()
+        logger.debug(f"Рассчитанная подпись: {calculated_signature}")
+        logger.debug(f"Полученная подпись: {signature_value}")
+
+        if calculated_signature == signature_value.upper():
+            logger.info(
+                f"Подпись Robokassa успешно верифицирована для InvId={invid}, OutSum={out_sum}, UserId={shp_user_id}."
+            )
+
+            # Идемпотентность: повторный вебхук с тем же InvId не должен дублировать зачисление
+            if await is_payment_processed(invid):
+                logger.info(f"Robokassa InvId={invid} уже обработан — пропускаем (идемпотентность)")
+                return PlainTextResponse(f"OK{invid}")
+
+            # Получаем пользователя
+            user_id = int(shp_user_id)  # shp_user_id приходит как строка, преобразуем в int
+            user = await select_user(user_id)
+
+            if user:
+                # Проверяем, есть ли у пользователя подписка или она истекла
+                if user.subscription is None or user.subscription < datetime.utcnow():
+                    subscription_end_date = datetime.utcnow() + timedelta(
+                        days=settings().probation_period_days
+                    )
+                    await update_user_subscription(user_id, subscription_end_date)
+                    logger.info(
+                        f"Для пользователя {user_id} активирована пробная подписка до {subscription_end_date}."
+                    )
+                    try:
+                        await get_bot().send_message(
+                            chat_id=user_id,
+                            text=f"🎉 Поздравляем! Вам активирована пробная подписка на {settings().probation_period_days} дней до {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. Наслаждайтесь!",
+                        )
+                    except Exception as e:
+                        logger.error(
+                            f"Не удалось отправить сообщение пользователю {user_id} о пробной подписке: {e}"
+                        )
+                else:
+                    logger.info(
+                        f"У пользователя {user_id} уже есть активная подписка до {user.subscription}. Не активируем пробную."
+                    )
+            else:
+                logger.warning(
+                    f"Пользователь с Telegram ID {user_id} не найден при обработке вебхука Robokassa."
+                )
+
+            # Получаем дополнительные параметры
+            fee = form_data.get("Fee")
+            email = form_data.get("EMail")
+            payment_method = form_data.get("PaymentMethod")
+            inc_curr_label = form_data.get("IncCurrLabel")
+            await save_payment(
+                user_id=user_id,
+                out_sum=out_sum,
+                inv_id=invid,
+                fee=fee,
+                email=email,
+                payment_method=payment_method,
+                inc_curr_label=inc_curr_label,
+                signature_value=signature_value,
+                status="success",
+                raw_data=dict(form_data),
+            )
+
+            # Send success message through WebSocket if connection exists
+            success_message = (
+                f"Оплата успешно прошла! Ваша подписка активирована до {user.subscription.strftime('%Y-%m-%d %H:%M')} UTC."
+                if user and user.subscription
+                else "Оплата успешно прошла! Ваша подписка активирована."
+            )
+
+            # Send to specific user
+            websocket_result = await manager.send_payment_success(user_id, success_message)
+            if websocket_result:
+                logger.info(
+                    f"Отправлено сообщение об успешной оплате через WebSocket пользователю {user_id}"
+                )
+            else:
+                logger.warning(
+                    f"Не удалось отправить сообщение об успешной оплате через WebSocket пользователю {user_id}"
+                )
+
+            # Broadcast to all status connections
+            broadcast_result = await manager.broadcast_payment_success(success_message)
+            if broadcast_result:
+                logger.info(
+                    "Отправлено сообщение об успешной оплате через WebSocket всем status-соединениям"
+                )
+            else:
+                logger.warning(
+                    "Не удалось отправить сообщение об успешной оплате через WebSocket status-соединениям"
+                )
+
+            return PlainTextResponse(f"OK{invid}")  # Robokassa ожидает "OK" + InvId
+        else:
+            logger.warning(
+                f"Ошибка верификации подписи Robokassa для InvId={invid}. Calculated: {calculated_signature}, Received: {signature_value}"
+            )
+            return PlainTextResponse("bad sign", status_code=400)
+
+    except Exception as e:
+        logger.error(f"Ошибка при обработке вебхука Robokassa: {e}", exc_info=True)
+        return PlainTextResponse("error", status_code=500)

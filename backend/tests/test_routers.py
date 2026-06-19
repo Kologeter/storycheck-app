@@ -77,6 +77,23 @@ def test_telegram_stars_webhook_rejects_untrusted_ip(client):
     assert resp.json() == {"ok": False}
 
 
+def test_robokassa_webhook_rejects_untrusted_ip(client):
+    """payments router mounted: robokassa webhook rejects an IP not in the whitelist (403) up front."""
+    resp = client.post(
+        "/api/payment/robokassa/webhook",
+        headers={"X-Forwarded-For": "1.2.3.4"},
+        data={"OutSum": "100", "InvId": "1", "SignatureValue": "x"},
+    )
+    assert resp.status_code == 403
+    assert resp.text == "bad request"
+
+
+def test_robokassa_create_validates_body(client):
+    """payments router mounted: robokassa create rejects an invalid body (422) before any DB call."""
+    resp = client.post("/api/payment/robokassa/create", json={"user_id": 1})
+    assert resp.status_code == 422
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):
