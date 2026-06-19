@@ -11,7 +11,6 @@ from datetime import datetime, timedelta  # Add timedelta
 from typing import Any
 
 # from starlette.requests import Request # Request is already imported from fastapi
-import requests
 import stripe  # Добавляем Stripe SDK
 from aiogram import Dispatcher  # Убрали Router отсюда, если он полностью в bot_handlers
 from aiogram.types import (
@@ -47,7 +46,6 @@ from app.api.deps import (  # noqa: F401
     require_admin,
     require_telegram_user,
 )
-from app.schemas.invoice import InvoiceRequest, InvoiceResponse
 
 # Импортируем router из нового файла bot_handlers.py
 from bot_handlers import create_router
@@ -519,6 +517,7 @@ setup_metrics(app)
 # in this module until moved.
 from app.api.routers.admin import router as admin_router
 from app.api.routers.diagnostics import router as diagnostics_router
+from app.api.routers.payments import router as payments_router
 from app.api.routers.stories import router as stories_router
 from app.api.routers.subscription import router as subscription_router
 from app.api.routers.users import router as users_router
@@ -528,6 +527,7 @@ app.include_router(admin_router)
 app.include_router(users_router)
 app.include_router(subscription_router)
 app.include_router(stories_router)
+app.include_router(payments_router)
 
 # require_admin moved to app/api/deps.py (Phase 1), imported above.
 
@@ -595,37 +595,7 @@ app.add_middleware(
 
 
 # Эндпоинты FastAPI остаются здесь
-@app.post("/create-invoice", response_model=InvoiceResponse)
-async def create_invoice(
-    request_data: InvoiceRequest,
-):  # Изменил имя аргумента во избежание конфликта с requests
-    logger.info(f"Получен запрос на создание инвойса: {request_data.dict()}")
-    prices = [{"label": request_data.label, "amount": request_data.amount}]
-    params = {
-        "title": request_data.title,
-        "description": request_data.description,
-        "payload": request_data.payload,
-        "currency": "XTR",
-        "prices": prices,
-    }
-    API_URL = f"https://api.telegram.org/bot{API_TOKEN}/createInvoiceLink"  # Перенес сюда, т.к. используется только здесь
-    try:
-        logger.debug(f"Отправка запроса к Telegram API: {params}")
-        resp = requests.post(API_URL, json=params)
-        resp.raise_for_status()
-        result = resp.json()
-        if not result.get("ok"):
-            error_msg = result.get("description", "Unknown error")
-            logger.error(f"Ошибка от Telegram API: {error_msg}")
-            raise HTTPException(status_code=500, detail=error_msg)
-        invoice_link = result[
-            "result"
-        ]  # В документации Telegram API v6.7 поле называется result, не result.invoice_link
-        logger.info(f"Успешно создан инвойс: {invoice_link}")
-        return InvoiceResponse(invoiceLink=invoice_link)
-    except requests.RequestException as e:
-        logger.error(f"Ошибка при запросе к Telegram API: {str(e)}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+# /create-invoice moved to app/api/routers/payments.py (Phase 1, Slice 11).
 
 
 # /api/getstory moved to app/api/routers/stories.py (Phase 1, Slice 11).

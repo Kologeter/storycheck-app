@@ -40,3 +40,20 @@ def test_gethighlights_rejects_empty_username(client):
     resp = client.post("/api/gethighlights", json={"user_id": 1, "searched_username": ""})
     assert resp.status_code == 200
     assert resp.json() == {"error": "Username cannot be empty", "status": "invalid_input"}
+
+
+def test_create_invoice_returns_link(client, monkeypatch):
+    """payments router mounted: create-invoice maps the Telegram API result (requests mocked)."""
+    from unittest.mock import MagicMock
+
+    fake_resp = MagicMock()
+    fake_resp.json.return_value = {"ok": True, "result": "https://t.me/$invoice_xyz"}
+    fake_resp.raise_for_status.return_value = None
+    monkeypatch.setattr("app.api.routers.payments.requests.post", lambda *a, **k: fake_resp)
+
+    resp = client.post(
+        "/create-invoice",
+        json={"title": "t", "description": "d", "payload": "p", "amount": 100, "label": "Stars"},
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"invoiceLink": "https://t.me/$invoice_xyz"}
