@@ -12,7 +12,7 @@ async function convertToWebP() {
 
     // Get all image files
     const files = await fs.readdir(IMAGES_DIR);
-    const imageFiles = files.filter(file => 
+    const imageFiles = files.filter(file =>
       /\.(png|jpg|jpeg)$/i.test(file)
     );
 
@@ -63,4 +63,4 @@ async function convertToWebP() {
   }
 }
 
-convertToWebP(); 
+convertToWebP();

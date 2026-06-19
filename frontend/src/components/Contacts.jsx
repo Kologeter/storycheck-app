@@ -205,7 +205,7 @@ function Contacts() {
                                 <Title level={3} style={{ color: 'var(--tg-theme-text-color)' }}>
                                     {t('contacts.companyTitle')}
                                 </Title>
-                                
+
                                 <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                                     <div>
                                         <Text strong style={{ color: 'var(--tg-theme-text-color)' }}>

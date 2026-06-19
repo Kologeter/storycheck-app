@@ -64,19 +64,19 @@ CREATE TRIGGER trigger_ton_transactions_updated_at
 -- VALUES ('payment_test_123', 123456789, 'test_hash_123', 'UQDtest...', 1.500000000, 2.99, 'pending', 'test_boc_data', 1697564800);
 
 -- Show created table structure
-SELECT 
+SELECT
     column_name,
     data_type,
     is_nullable,
     column_default,
     character_maximum_length
-FROM information_schema.columns 
-WHERE table_name = 'ton_transactions' 
+FROM information_schema.columns
+WHERE table_name = 'ton_transactions'
 ORDER BY ordinal_position;
 
 -- Show created indexes
-SELECT 
+SELECT
     indexname,
     indexdef
-FROM pg_indexes 
-WHERE tablename = 'ton_transactions'; 
+FROM pg_indexes
+WHERE tablename = 'ton_transactions';

@@ -160,7 +160,7 @@ const animationStyles = `
   .tg-container {
     padding: 16px 12px;
   }
-  
+
   .tg-card {
     margin: 4px 0;
     padding: 16px;
