@@ -168,6 +168,9 @@ value" goes in `.env.example`, NOT in the field default.
 | `use_proxy` | **true** | Code default is true (conn_to_story). false is the desired ops value → `.env`. |
 | `story_download_timeout` / `media_download_timeout` | **30** / **60** | Do NOT merge into one `download_timeout=10`: conn_to_story scrape=30 and db_com media=60 are semantically different. |
 | `send_max_concurrent` / `batch_max_concurrent` | **2** / **5** | db_com send path=2, tasks batch path=5 are different paths; keep two fields. |
+| `batch_request_delay` / `scraper_initial_delay` | **1.0** / **1.5** | `API_REQUEST_DELAY` is a THIRD dual-default (caught by the verification workflow): db_com batch loop=1.0, conn_to_story AdaptiveRateLimiter initial=1.5. One env field, two properties. |
+| `celery_task_timeout` | **60.0** | Behaviour-preserving: the sole legacy consumer (tasks.py) used `os.getenv(..., "60.0")`. NOT 120. |
+| `robokassa_is_test` (bool) / `robokassa_payment_url` (env) | — | ⚠ minor: pydantic bool widens truthiness beyond the legacy literal `"1"` (unset/`"0"` preserved); `ROBOKASSA_PAYMENT_URL` is newly env-overridable (default unchanged). Both edge-case/additive. |
 | `test_flag` (`str \| None`) | **None** | The lowercase `test` env is 3-valued: main.py:772/954 compare `== "true"`, main.py:3930 compares `== "false"`. A bool would invert the 3930 branch when unset. Keep raw string + exact compares (or `is_test_true`/`is_test_false` helper props). |
 | `db_schema` | `"public"` (**unused**) | SCHEMA env is read but never applied today (`MetaData(schema="public")` is hardcoded). Keep hardcoded `"public"`; do NOT wire `db_schema` into the metadata without flagging it. |
 | app redis `redis_host/redis_port/redis_db` | `localhost`/`6379`/`0` | Matches db_com:2175. db_com:869 had NO defaults (built a broken `:None` URL when unset) — giving it sane defaults is a latent-bug fix; flag it. `REDIS_URL` env holds a *hostname* today, so `redis_host` is the right name. |

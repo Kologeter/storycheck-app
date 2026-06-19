@@ -70,7 +70,8 @@ class Settings(BaseSettings):
     celery_result_backend: str | None = Field(
         default=None, validation_alias="CELERY_RESULT_BACKEND"
     )
-    celery_task_timeout: float = Field(default=120.0, validation_alias="CELERY_TASK_TIMEOUT")
+    # Behaviour-preserving: the sole legacy consumer (tasks.py) used os.getenv(..., "60.0").
+    celery_task_timeout: float = Field(default=60.0, validation_alias="CELERY_TASK_TIMEOUT")
 
     # ── Payments: Robokassa ──
     robokassa_merchant_login: str | None = Field(
@@ -197,7 +198,9 @@ class Settings(BaseSettings):
     max_concurrent_api_requests: int = Field(
         default=3, validation_alias="MAX_CONCURRENT_API_REQUESTS"
     )
-    api_request_delay: float = Field(default=1.0, validation_alias="API_REQUEST_DELAY")
+    # API_REQUEST_DELAY had two fallbacks: 1.0 in the batch loop (db_com) and 1.5 for the
+    # scraper's AdaptiveRateLimiter initial delay (conn_to_story). One env field, two properties.
+    api_request_delay_env: float | None = Field(default=None, validation_alias="API_REQUEST_DELAY")
     browser_timeout: int = Field(default=20, validation_alias="BROWSER_TIMEOUT")
     playwright_timeout: int = Field(default=15, validation_alias="PLAYWRIGHT_TIMEOUT")
 
@@ -262,6 +265,14 @@ class Settings(BaseSettings):
     @property
     def media_download_timeout(self) -> int:
         return self.download_timeout_env if self.download_timeout_env is not None else 60
+
+    @property
+    def batch_request_delay(self) -> float:
+        return self.api_request_delay_env if self.api_request_delay_env is not None else 1.0
+
+    @property
+    def scraper_initial_delay(self) -> float:
+        return self.api_request_delay_env if self.api_request_delay_env is not None else 1.5
 
     @property
     def send_max_concurrent(self) -> int:

@@ -84,6 +84,24 @@ def test_max_concurrent_sends_env_overrides_both_paths(monkeypatch):
     assert s.batch_max_concurrent == 7
 
 
+def test_celery_task_timeout_default_is_behaviour_preserving():
+    # Legacy tasks.py used os.getenv("CELERY_TASK_TIMEOUT", "60.0").
+    assert _fresh().celery_task_timeout == 60.0
+
+
+def test_api_request_delay_dual_default():
+    s = _fresh()
+    assert s.batch_request_delay == 1.0  # db_com batch loop
+    assert s.scraper_initial_delay == 1.5  # conn_to_story AdaptiveRateLimiter
+
+
+def test_api_request_delay_env_overrides_both(monkeypatch):
+    monkeypatch.setenv("API_REQUEST_DELAY", "2.5")
+    s = _fresh()
+    assert s.batch_request_delay == 2.5
+    assert s.scraper_initial_delay == 2.5
+
+
 def test_test_flag_is_three_valued(monkeypatch):
     monkeypatch.setenv("test", "false")
     s = _fresh()
