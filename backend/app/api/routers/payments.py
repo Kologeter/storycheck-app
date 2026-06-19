@@ -17,6 +17,7 @@ import time
 from datetime import datetime, timedelta
 
 import requests
+import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import ValidationError
@@ -36,6 +37,7 @@ from app.repositories.subscription_repo import update_user_subscription
 from app.schemas.invoice import InvoiceRequest, InvoiceResponse
 from app.schemas.payment import (
     CreateRobokassaPayment,
+    CreateStripePayment,
     CreateTelegramStarsInvoice,
     TelegramStarsInvoiceResponse,
 )
@@ -55,7 +57,12 @@ from db_com import (
 
 router = APIRouter(tags=["payments"])
 
-router = APIRouter(tags=["payments"])
+# Настройка Stripe (verbatim from main.py — same global stripe.api_key, idempotent).
+if settings().stripe_secret_key:
+    stripe.api_key = settings().stripe_secret_key
+    logger.info("Stripe API key настроен успешно")
+else:
+    logger.warning("STRIPE_SECRET_KEY не найден в переменных окружения")
 
 
 @router.post("/create-invoice", response_model=InvoiceResponse)
@@ -648,3 +655,84 @@ async def robokassa_webhook(request: Request):
     except Exception as e:
         logger.error(f"Ошибка при обработке вебхука Robokassa: {e}", exc_info=True)
         return PlainTextResponse("error", status_code=500)
+
+
+@router.post("/api/payment/stripe/create-payment-intent")
+async def create_stripe_payment_intent(request: Request):
+    """
+    Создает PaymentIntent для оплаты через Stripe на основе данных от фронтенда.
+    Использует переданные цену, валюту и описание.
+    """
+    # Получаем и валидируем данные
+    try:
+        raw_data = await request.json()
+        payment_data = CreateStripePayment(**raw_data)
+    except ValidationError as e:
+        logger.error(f"Ошибка валидации платежных данных Stripe: {e.errors()}")
+        raise HTTPException(
+            status_code=422, detail={"message": "Validation error", "errors": e.errors()}
+        )
+    except Exception as e:
+        logger.error(f"Ошибка обработки запроса платежа Stripe: {e}")
+        raise HTTPException(status_code=400, detail="Invalid request data")
+
+    # Обновляем активность пользователя
+    await update_user_activity(payment_data.user_id)
+
+    # Проверяем подписку пользователя
+    user = await select_user(payment_data.user_id)
+    if user and await check_user_subscription(payment_data.user_id):
+        subscription_expires = user.subscription.isoformat() if user.subscription else None
+        logger.info(
+            f"Пользователь {payment_data.user_id} уже имеет активную подписку до {subscription_expires}"
+        )
+        return {
+            "status": "subscription_active",
+            "message": "У вас уже есть активную подписку",
+            "subscription_expires": subscription_expires,
+            "has_subscription": True,
+        }
+
+    # Проверяем конфигурацию Stripe
+    if not settings().stripe_secret_key:
+        logger.error("Не сконфигурированы учетные данные Stripe")
+        raise HTTPException(status_code=500, detail="Stripe credentials not configured")
+
+    try:
+        # Конвертируем цену в центы (Stripe работает с наименьшими единицами валюты).
+        # round(), а не int(): int() усекает (например 19.99 -> 1998 = недозаряд на 1 цент).
+        amount_in_cents = round(payment_data.price * 100)
+
+        # Создаем PaymentIntent
+        payment_intent = stripe.PaymentIntent.create(
+            amount=amount_in_cents,
+            currency=payment_data.currency.lower(),
+            description=payment_data.description,
+            metadata={
+                "user_id": str(payment_data.user_id),
+                "country": payment_data.country,
+                "language": payment_data.language,
+            },
+            automatic_payment_methods={
+                "enabled": True,
+            },
+        )
+
+        logger.info(
+            f"Создан PaymentIntent Stripe: ID={payment_intent.id}, Amount={amount_in_cents} {payment_data.currency}, User={payment_data.user_id}"
+        )
+
+        return {
+            "client_secret": payment_intent.client_secret,
+            "payment_intent_id": payment_intent.id,
+            "amount": amount_in_cents,
+            "currency": payment_data.currency.lower(),
+            "status": payment_intent.status,
+        }
+
+    except stripe.error.StripeError as e:  # type: ignore[attr-defined]
+        logger.error(f"Ошибка Stripe при создании PaymentIntent: {e}")
+        raise HTTPException(status_code=400, detail="Payment processing failed")
+    except Exception as e:
+        logger.error(f"Неожиданная ошибка при создании PaymentIntent: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")

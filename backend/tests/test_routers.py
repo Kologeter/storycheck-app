@@ -94,6 +94,12 @@ def test_robokassa_create_validates_body(client):
     assert resp.status_code == 422
 
 
+def test_stripe_create_validates_body(client):
+    """payments router mounted: stripe create rejects an invalid body (422) before any Stripe call."""
+    resp = client.post("/api/payment/stripe/create-payment-intent", json={"user_id": 1})
+    assert resp.status_code == 422
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):
