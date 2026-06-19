@@ -42,6 +42,9 @@ from pydantic import BaseModel, ValidationError, validator
 # from aiogram.filters import Command # Если не используется в main.py напрямую
 from starlette.middleware.cors import CORSMiddleware
 
+from app.schemas.invoice import InvoiceRequest, InvoiceResponse
+from app.schemas.user import DetailUser, GetUser, InitData, NotifyData
+
 # Импортируем router из нового файла bot_handlers.py
 from bot_handlers import create_router
 
@@ -77,8 +80,6 @@ from db_com import (
     update_user_subscription,
     write_to_db_searched_users,
 )
-from handlers.invoice_models import InvoiceRequest, InvoiceResponse
-from handlers.models import DetailUser, GetUser, InitData, NotifyData
 from instagram_direct import get_instagram_stories_direct
 from logger_config import logger
 

@@ -1,3 +1,5 @@
+"""Invoice request/response schemas (moved verbatim from handlers/invoice_models.py)."""
+
 from pydantic import BaseModel
 
 

@@ -1,3 +1,5 @@
+"""User-facing request schemas (moved verbatim from handlers/models.py)."""
+
 from pydantic import BaseModel
 
 

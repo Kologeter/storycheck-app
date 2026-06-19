@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from app.schemas.invoice import InvoiceRequest
+from app.schemas.user import InitData, NotifyData
 from db_com import check_user_subscription
-from handlers.invoice_models import InvoiceRequest
-from handlers.models import InitData, NotifyData
 from main import app
 
 
