@@ -207,6 +207,11 @@ class Settings(BaseSettings):
     # ── Instagram direct ──
     instagram_cookies_json: str = Field(default="[]", validation_alias="INSTAGRAM_COOKIES_JSON")
 
+    # ── Story provider selection ──
+    # "mock" forces the network-free MockStoryProvider (demo/E2E). "auto" uses the real chain
+    # (settings.testing also forces the mock).
+    story_provider: str = Field(default="auto", validation_alias="STORY_PROVIDER")
+
     # ──────────────────────────── Derived values ────────────────────────────
     @property
     def admin_ids(self) -> list[int]:
