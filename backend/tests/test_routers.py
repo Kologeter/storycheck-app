@@ -70,6 +70,13 @@ def test_telegram_stars_create_invoice_validates_body(client):
     assert resp.status_code == 422
 
 
+def test_telegram_stars_webhook_rejects_untrusted_ip(client):
+    """payments router mounted: the stars webhook rejects an unparseable client IP (400) up front."""
+    resp = client.post("/api/payment/telegram-stars/webhook", json={})
+    assert resp.status_code == 400
+    assert resp.json() == {"ok": False}
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):

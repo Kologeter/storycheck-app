@@ -4,10 +4,13 @@ Starts with Telegram Stars invoice-link creation; the payment webhooks (robokass
 ton/stars) migrate here in later slices.
 """
 
+import ipaddress
+import json
 import time
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from app.api.deps import require_admin
@@ -17,10 +20,13 @@ from app.core.logging import logger
 from app.repositories.payment_repo import (
     get_telegram_stars_payment,
     get_telegram_stars_payment_statistics,
+    get_telegram_stars_payments_by_user,
     save_telegram_stars_payment,
+    update_telegram_stars_payment_status,
 )
 from app.schemas.invoice import InvoiceRequest, InvoiceResponse
 from app.schemas.payment import CreateTelegramStarsInvoice, TelegramStarsInvoiceResponse
+from app.services.payment_service import activate_subscription_for_stars_payment
 from app.services.subscription_service import convert_usd_to_stars
 from db_com import check_user_subscription, select_user, update_user_activity
 
@@ -215,3 +221,168 @@ async def create_telegram_stars_invoice(request: Request):
     except Exception as e:
         logger.error(f"Неожиданная ошибка при создании Telegram Stars инвойса: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.post("/api/payment/telegram-stars/webhook")
+async def telegram_stars_webhook(request: Request):
+    """
+    Обрабатывает webhook уведомления от Telegram Bot API для Telegram Stars.
+    """
+    # Проверка IP
+    client_ip = request.headers.get("X-Forwarded-For", request.client.host)  # type: ignore[union-attr]
+    try:
+        client_ip_obj = ipaddress.ip_address(client_ip)
+        if not any(
+            client_ip_obj in ipaddress.ip_network(ip_net, strict=False)
+            for ip_net in settings().white_list_ips
+        ):
+            logger.warning(
+                f"Ненадёжный IP {client_ip_obj} не в белом списке для Telegram Stars webhook"
+            )
+            return JSONResponse(status_code=403, content={"ok": False})
+    except ValueError:
+        logger.warning(f"Некорректный IP адрес в Telegram Stars webhook: {client_ip}")
+        return JSONResponse(status_code=400, content={"ok": False})
+
+    try:
+        update_json = await request.json()
+        logger.info(f"Получен Telegram Stars webhook: {update_json}")
+
+        # Обрабатываем pre_checkout_query
+        if "pre_checkout_query" in update_json:
+            pre_checkout = update_json["pre_checkout_query"]
+            query_id = pre_checkout["id"]
+            user_id = pre_checkout["from"]["id"]
+            total_amount = pre_checkout["total_amount"]
+            currency = pre_checkout["currency"]
+            invoice_payload = pre_checkout["invoice_payload"]
+
+            logger.info(f"Pre-checkout query: user_id={user_id}, amount={total_amount} {currency}")
+
+            try:
+                # Парсим payload - поддерживаем как новый сокращенный, так и старый полный формат
+                payment_id = None
+                try:
+                    payload_data = json.loads(invoice_payload)
+                    # Новый сокращенный формат
+                    payment_id = payload_data.get("pid")
+                    if not payment_id:
+                        # Старый полный формат
+                        payment_id = payload_data.get("payment_id")
+                except json.JSONDecodeError:
+                    # Простая строка payload
+                    logger.info(f"Простой payload: {invoice_payload}, ищем по user_id: {user_id}")
+
+                if not payment_id:
+                    # Ищем последний платеж для этого пользователя
+                    payments = await get_telegram_stars_payments_by_user(user_id, limit=1)
+                    if payments:
+                        latest_payment = payments[0]
+                        payment_id = latest_payment["payment_id"]
+                    else:
+                        payment_id = None
+
+                if not payment_id:
+                    logger.error(
+                        f"Не удалось найти payment_id для user_id={user_id}, payload: {invoice_payload}"
+                    )
+                    await get_bot().answer_pre_checkout_query(
+                        query_id, ok=False, error_message="Invalid payload"
+                    )
+                    return JSONResponse(content={"ok": True})
+
+                # Проверяем платеж в базе данных
+                payment = await get_telegram_stars_payment(payment_id)
+
+                if (
+                    payment
+                    and payment["user_id"] == user_id
+                    and payment["stars_amount"] == total_amount
+                ):
+                    # Валидация прошла успешно
+                    await get_bot().answer_pre_checkout_query(query_id, ok=True)
+                    logger.info(f"Pre-checkout query одобрен: payment_id={payment_id}")
+                else:
+                    # Валидация не прошла
+                    await get_bot().answer_pre_checkout_query(
+                        query_id, ok=False, error_message="Invalid payment details"
+                    )
+                    logger.warning(f"Pre-checkout query отклонен: payment_id={payment_id}")
+
+            except Exception as e:
+                logger.error(f"Ошибка обработки pre-checkout query: {e}")
+                await get_bot().answer_pre_checkout_query(
+                    query_id, ok=False, error_message="Server error"
+                )
+
+        # Обрабатываем successful_payment
+        elif "message" in update_json and "successful_payment" in update_json["message"]:
+            message = update_json["message"]
+            successful_payment = message["successful_payment"]
+            user_id = message["from"]["id"]
+
+            currency = successful_payment["currency"]
+            total_amount = successful_payment["total_amount"]
+            invoice_payload = successful_payment["invoice_payload"]
+            telegram_charge_id = successful_payment["telegram_payment_charge_id"]
+            provider_charge_id = successful_payment.get("provider_payment_charge_id")
+
+            logger.info(
+                f"Успешный Telegram Stars платеж: user_id={user_id}, amount={total_amount} {currency}"
+            )
+
+            try:
+                # Парсим payload - поддерживаем как новый сокращенный, так и старый полный формат
+                payment_id = None
+                original_price = None
+                try:
+                    payload_data = json.loads(invoice_payload)
+                    # Новый сокращенный формат
+                    payment_id = payload_data.get("pid")
+                    original_price = payload_data.get("p")
+                    if not payment_id:
+                        # Старый полный формат
+                        payment_id = payload_data.get("payment_id")
+                        original_price = payload_data.get("original_price")
+                except json.JSONDecodeError:
+                    # Простая строка payload
+                    logger.info(f"Простой payload в successful_payment: {invoice_payload}")
+
+                if not payment_id:
+                    # Ищем последний платеж для этого пользователя
+                    payments = await get_telegram_stars_payments_by_user(user_id, limit=1)
+                    if payments:
+                        latest_payment = payments[0]
+                        payment_id = latest_payment["payment_id"]
+                        original_price = latest_payment["original_price"]
+                    else:
+                        payment_id = None
+                        original_price = None
+
+                if not payment_id:
+                    logger.error(
+                        f"Не удалось найти payment_id для successful_payment user_id={user_id}"
+                    )
+                    return JSONResponse(content={"ok": True})
+
+                # Обновляем статус платежа
+                await update_telegram_stars_payment_status(
+                    payment_id=payment_id,
+                    status="success",
+                    telegram_charge_id=telegram_charge_id,
+                    provider_charge_id=provider_charge_id,
+                )
+
+                # Активируем подписку
+                await activate_subscription_for_stars_payment(user_id, original_price or 0)
+
+                logger.info(f"Подписка активирована для пользователя {user_id} (Telegram Stars)")
+
+            except Exception as e:
+                logger.error(f"Ошибка обработки successful_payment: {e}")
+
+        return JSONResponse(content={"ok": True})
+
+    except Exception as e:
+        logger.error(f"Ошибка обработки Telegram Stars webhook: {e}")
+        return JSONResponse(status_code=500, content={"ok": False})
