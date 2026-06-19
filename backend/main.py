@@ -49,7 +49,7 @@ from app.api.deps import (  # noqa: F401
     require_telegram_user,
 )
 from app.schemas.invoice import InvoiceRequest, InvoiceResponse
-from app.schemas.user import DetailUser, GetUser, InitData, NotifyData
+from app.schemas.user import DetailUser, GetUser, InitData
 
 # Импортируем router из нового файла bot_handlers.py
 from bot_handlers import create_router
@@ -59,9 +59,7 @@ from celery_config import celery_app
 from conn_to_story import detail_req_to_storyviewer_sync
 from constants import ADMIN_IDS, SITE_URL, WHITE_LIST_IPS_ROBOKASSA
 from db_com import (
-    change_notify,
     check_user_subscription,
-    clear_searched_usernames,
     convert_price_to_stars,
     convert_usd_to_stars,
     get_all_subscriptions,
@@ -535,9 +533,11 @@ setup_metrics(app)
 # in this module until moved.
 from app.api.routers.admin import router as admin_router
 from app.api.routers.diagnostics import router as diagnostics_router
+from app.api.routers.users import router as users_router
 
 app.include_router(diagnostics_router)
 app.include_router(admin_router)
+app.include_router(users_router)
 
 # require_admin moved to app/api/deps.py (Phase 1), imported above.
 
@@ -788,49 +788,7 @@ async def get_all_subscription_prices():
     return {"prices": prices}
 
 
-@app.post("/api/user/notify")
-async def get_notify(notify_data_user: NotifyData):
-    logger.info(f"Изменение статуса уведомлений для пользователя {notify_data_user.user_id}")
-
-    # Обновляем активность пользователя
-    await update_user_activity(notify_data_user.user_id)
-
-    user = await select_user(notify_data_user.user_id)
-
-    # Проверяем подписку
-    has_active_subscription = user and await check_user_subscription(notify_data_user.user_id)
-    has_expired_subscription = user and user.subscription and user.subscription < datetime.utcnow()
-
-    # Разрешаем изменение статуса уведомлений всем пользователям
-    # Ограничения действуют только на саму отправку уведомлений, а не на настройки
-    result = await change_notify(notify_data_user.user_id)
-
-    if result:
-        logger.info(
-            f"Статус уведомлений успешно изменен для пользователя {notify_data_user.user_id}"
-        )
-    else:
-        logger.warning(
-            f"Не удалось изменить статус уведомлений для пользователя {notify_data_user.user_id}"
-        )
-
-    # Определяем статус пользователя для информирования фронтенда
-    if has_active_subscription:
-        status = "subscription_active"
-    elif has_expired_subscription:
-        status = "subscription_expired"
-    else:
-        trial_attempts = await get_trial_notify_attempts(notify_data_user.user_id)
-        status = "trial_active" if trial_attempts > 0 else "trial_expired"
-
-    return {
-        "success": result,
-        "status": status,
-        "had_subscription": has_active_subscription or has_expired_subscription,
-        "trial_attempts": await get_trial_notify_attempts(notify_data_user.user_id)
-        if not has_active_subscription
-        else None,
-    }
+# /api/user/notify moved to app/api/routers/users.py (Phase 1, Slice 11).
 
 
 @app.post("/api/detail")
@@ -918,28 +876,7 @@ async def webhook(request: Request):  # request уже используется 
 # так как убрали Celery из логики получения историй
 
 
-@app.post("/api/delete_username")
-async def clear_searched(data: dict = Body(...)):
-    """
-    Удаляет указанный username из списка searched_username для данного user_id.
-    """
-    user_id = data.get("user_id")
-    username = data.get("username")
-    if user_id is None or username is None:
-        return {"success": False, "error": "user_id and username are required"}
-
-    # Обновляем активность пользователя
-    await update_user_activity(user_id)
-
-    result = await clear_searched_usernames(user_id, username)
-    if result:
-        logger.info(f"username '{username}' удалён из searched_username пользователя {user_id}")
-        return {"success": True}
-    else:
-        logger.warning(
-            f"Не удалось удалить username '{username}' из searched_username пользователя {user_id}"
-        )
-        return {"success": False, "error": "User not found or username not in list"}
+# /api/delete_username moved to app/api/routers/users.py (Phase 1, Slice 11).
 
 
 async def handle_telegram_payment_webhook(update_json: dict):

@@ -19,3 +19,10 @@ def test_admin_routes_are_fail_closed_without_token(client):
     assert client.get("/api/admin/expiring_subscriptions").status_code == 403
     assert client.post("/api/admin/test_subscription_reminders").status_code == 403
     assert client.get("/api/debug/headers").status_code == 403
+
+
+def test_delete_username_validates_required_fields(client):
+    """users router mounted: missing user_id/username short-circuits before any DB call."""
+    resp = client.post("/api/delete_username", json={})
+    assert resp.status_code == 200
+    assert resp.json() == {"success": False, "error": "user_id and username are required"}
