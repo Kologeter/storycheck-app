@@ -153,3 +153,149 @@ async def get_subscription_price_by_language(request: LanguageRequest):
 
     logger.debug(f"Ответ: {response_data}")
     return response_data
+
+
+@router.post("/api/subscription/price/ton")
+async def get_ton_subscription_price(request: UserPriceRequest, http_request: Request):
+    """Возвращает цену подписки в TON для пользователя на основе его данных."""
+    # Проверяем rate limiting (максимум 5 запросов в 10 секунд)
+    if not rate_limiter.is_allowed(request.user_id, "price-ton", window_seconds=10, max_requests=5):
+        logger.warning(f"Rate limit превышен для пользователя {request.user_id} (price-ton)")
+        raise HTTPException(status_code=429, detail="Too many requests, please wait")
+
+    # Проверяем кеш
+    cache_key = f"price_ton_{request.user_id}"
+    cached_result = rate_limiter.get_cached(cache_key)
+    if cached_result:
+        logger.debug(f"Возвращаем кешированную цену TON для пользователя {request.user_id}")
+        return cached_result
+
+    logger.info(f"Запрос цены подписки в TON для пользователя: {request.user_id}")
+
+    # Обновляем активность пользователя
+    await update_user_activity(request.user_id)
+
+    # Получаем заголовки запроса для определения IP
+    request_headers = dict(http_request.headers)
+    client_ip = get_client_ip(request_headers)
+    logger.debug(f"IP адрес запроса: {client_ip}")
+
+    # Получаем подходящую подписку для пользователя
+    subscription = await get_subscription_for_user(request.user_id, request_headers)
+
+    if not subscription:
+        logger.error(f"Не найдена подписка для пользователя {request.user_id}")
+        raise HTTPException(status_code=404, detail="Subscription not found")
+
+    # Определяем страну и язык пользователя
+    user = await select_user(request.user_id)
+    country_code = user.country_code if user else "DEFAULT"
+    language_code = user.language_code if user else subscription.language_code or "en"
+
+    # Примерный курс TON/USD (в реальном приложении нужно получать из API)
+    ton_usd_rate = 2.00  # Примерный курс: 1 TON = 2 USD
+
+    # Вычисляем цену в TON на основе цены в USD
+    price_usd = float(subscription.price)
+    if subscription.currency == "USD":
+        price_ton = price_usd / ton_usd_rate
+    elif subscription.currency == "RUB":
+        # Примерный курс RUB/USD
+        rub_usd_rate = 0.011  # 1 RUB = 0.011 USD
+        price_usd = price_usd * rub_usd_rate
+        price_ton = price_usd / ton_usd_rate
+    else:
+        # Для других валют используем базовую цену
+        price_ton = 1.5  # Базовая цена в TON
+
+    # Округляем до разумного количества знаков после запятой
+    price_ton = round(price_ton, 2)
+
+    logger.info(
+        f"Возвращаем цену TON для пользователя {request.user_id}: {price_ton} TON (эквивалент {price_usd:.2f} USD)"
+    )
+
+    response_data = {
+        "country": country_code,
+        "language": language_code,
+        "price": price_ton,
+        "currency": "TON",
+        "description": "StoryCheck Subscription",
+        "price_usd": round(price_usd, 2),
+        "exchange_rate": ton_usd_rate,
+    }
+
+    logger.debug(f"Ответ: {response_data}")
+
+    # Кешируем результат на 1 минуту (курс валют может меняться)
+    rate_limiter.set_cache(cache_key, response_data)
+    return response_data
+
+
+@router.post("/api/subscription/price/stars")
+async def get_stars_subscription_price(request: UserPriceRequest, http_request: Request):
+    """Возвращает цену подписки в Telegram Stars для пользователя на основе его данных."""
+    # Проверяем rate limiting (максимум 5 запросов в 10 секунд)
+    if not rate_limiter.is_allowed(
+        request.user_id, "price-stars", window_seconds=10, max_requests=5
+    ):
+        logger.warning(f"Rate limit превышен для пользователя {request.user_id} (price-stars)")
+        raise HTTPException(status_code=429, detail="Too many requests, please wait")
+
+    # Проверяем кеш
+    cache_key = f"price_stars_{request.user_id}"
+    cached_result = rate_limiter.get_cached(cache_key)
+    if cached_result:
+        logger.debug(f"Возвращаем кешированную цену Stars для пользователя {request.user_id}")
+        return cached_result
+
+    logger.info(f"Запрос цены подписки в Telegram Stars для пользователя: {request.user_id}")
+
+    # Обновляем активность пользователя
+    await update_user_activity(request.user_id)
+
+    # Получаем заголовки запроса для определения IP
+    request_headers = dict(http_request.headers)
+    client_ip = get_client_ip(request_headers)
+    logger.debug(f"IP адрес запроса: {client_ip}")
+
+    # Получаем подходящую подписку для пользователя
+    subscription = await get_subscription_for_user(request.user_id, request_headers)
+
+    if not subscription:
+        logger.error(f"Не найдена подписка для пользователя {request.user_id}")
+        raise HTTPException(status_code=404, detail="Subscription not found")
+
+    # Определяем страну и язык пользователя
+    user = await select_user(request.user_id)
+    country_code = user.country_code if user else "DEFAULT"
+    language_code = user.language_code if user else subscription.language_code or "en"
+
+    # Получаем количество Stars
+    stars_amount = subscription.stars_amount or convert_price_to_stars(
+        subscription.price, subscription.currency
+    )
+
+    # Конвертируем обратно в USD для справки
+    price_usd = stars_amount / 77.0  # 77 Stars = 1 USD
+
+    logger.info(
+        f"Возвращаем цену Stars для пользователя {request.user_id}: {stars_amount} Stars (эквивалент {price_usd:.2f} USD)"
+    )
+
+    response_data = {
+        "country": country_code,
+        "language": language_code,
+        "price": stars_amount,
+        "currency": "XTR",
+        "description": subscription.description,
+        "price_usd": round(price_usd, 2),
+        "exchange_rate": 77,
+        "stars_amount": stars_amount,
+    }
+
+    logger.debug(f"Ответ: {response_data}")
+
+    # Кешируем результат
+    rate_limiter.set_cache(cache_key, response_data)
+    return response_data
