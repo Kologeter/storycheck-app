@@ -4,11 +4,23 @@ Reads the subscriptions seeded by init_db (see docker-compose.test.yml / tests/R
 Marked `integration` so it's skipped by default.
 """
 
-import pytest
+from datetime import datetime, timedelta
 
-from app.repositories import subscription_repo
+import pytest
+from sqlalchemy import delete
+
+from app.db.models import User
+from app.db.session import engine
+from app.repositories import subscription_repo, user_repo
 
 pytestmark = pytest.mark.integration
+
+_SUB_TID = 990002345
+
+
+async def _cleanup_user():
+    async with engine.begin() as conn:
+        await conn.execute(delete(User).where(User.telegram_id == _SUB_TID))
 
 
 @pytest.mark.asyncio
@@ -35,3 +47,27 @@ async def test_lookup_by_country_and_language():
 @pytest.mark.asyncio
 async def test_unknown_country_returns_none():
     assert await subscription_repo.get_subscription_by_country("QQ") is None
+
+
+@pytest.mark.asyncio
+async def test_update_and_check_user_subscription():
+    await _cleanup_user()
+    try:
+        await user_repo.write_to_db_searched_users("x", _SUB_TID)  # create the user
+        await subscription_repo.update_user_subscription(
+            _SUB_TID, datetime.utcnow() + timedelta(days=5)
+        )
+        assert await subscription_repo.check_user_subscription(_SUB_TID) is True
+
+        await subscription_repo.update_user_subscription(
+            _SUB_TID, datetime.utcnow() - timedelta(days=1)
+        )
+        assert await subscription_repo.check_user_subscription(_SUB_TID) is False
+    finally:
+        await _cleanup_user()
+
+
+@pytest.mark.asyncio
+async def test_check_subscription_missing_user_is_false():
+    await _cleanup_user()
+    assert await subscription_repo.check_user_subscription(_SUB_TID) is False

@@ -479,34 +479,12 @@ async def update_user_activity(user_id: int):
         return False
 
 
-async def update_user_subscription(user_id: int, subscription_end_date: datetime):
-    logger.info(f"Обновление подписки для пользователя {user_id} до {subscription_end_date}.")
-    async with AsyncSession(engine) as session:
-        stmt = (
-            update(User)
-            .where(User.telegram_id == user_id)
-            .values(subscription=subscription_end_date)
-        )
-        await session.execute(stmt)
-        await session.commit()
-        logger.info(f"Подписка пользователя {user_id} успешно обновлена.")
-        return True
-
-
-async def check_user_subscription(user_id: int) -> bool:
-    """
-    Проверяет, активна ли подписка у пользователя.
-    """
-    async with AsyncSession(engine) as session:
-        user = await select_user(user_id, session)
-        if user and user.subscription and user.subscription > datetime.utcnow():
-            logger.debug(f"Подписка пользователя {user_id} активна до {user.subscription}.")
-            return True
-        else:
-            logger.debug(
-                f"Подписка пользователя {user_id} неактивна или истекла. (Subscription: {user.subscription if user else 'N/A'})"
-            )
-            return False
+# User-subscription state functions moved to app/repositories/subscription_repo.py (Phase 1,
+# Slice 7); re-exported here so existing call sites keep working.
+from app.repositories.subscription_repo import (  # noqa: F401
+    check_user_subscription,
+    update_user_subscription,
+)
 
 
 async def send_story_media(user, media_url, media_type, caption=""):
