@@ -1,4 +1,4 @@
-import os
+from app.core.config import settings
 
 WELCOME_MESSAGES = {
     "en": [
@@ -73,16 +73,19 @@ WELCOME_MESSAGES = {
     ],
 }
 
-# Константы для IP-адресов
-WHITE_LIST_IPS = ["149.154.160.0/20", "91.108.4.0/22"]
+# Config-derived values now come from the centralised Settings (Phase 1, Slice 1b).
+# Names are preserved so existing importers (main/bot_handlers/stars/tasks/db_com) are unchanged.
+_settings = settings()
 
-WHITE_LIST_IPS_ROBOKASSA = ["185.59.216.65", "185.59.217.65"]
+# IP whitelists (constant defaults, surfaced via settings for a single source of truth)
+WHITE_LIST_IPS = _settings.telegram_ip_whitelist
+WHITE_LIST_IPS_ROBOKASSA = _settings.robokassa_ip_whitelist
 
-# Константы для админов
-admin_ids_env = os.getenv("ADMIN_IDS", "")
-ADMIN_IDS = [int(id) for id in admin_ids_env.split(",") if id.strip()] if admin_ids_env else []
-
+# Admins
+ADMIN_IDS = _settings.admin_ids
 # Первый админ из списка ADMIN_IDS — получатель служебных уведомлений (None, если список пуст)
-PRIMARY_ADMIN_ID = ADMIN_IDS[0] if ADMIN_IDS else None
+PRIMARY_ADMIN_ID = _settings.primary_admin_id
 
-SITE_URL = str(os.getenv("SITE_URL"))
+# NOTE behaviour change: SITE_URL is now a required setting (fail-fast). Previously an unset
+# SITE_URL silently became the string "None"; see docs/REFACTOR-PLAN.md R6.
+SITE_URL = _settings.site_url
