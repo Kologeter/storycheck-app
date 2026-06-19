@@ -50,13 +50,11 @@ from celery_config import celery_app
 from constants import ADMIN_IDS, SITE_URL, WHITE_LIST_IPS_ROBOKASSA
 from db_com import (
     check_user_subscription,
-    convert_usd_to_stars,
     get_telegram_stars_payment,
     get_ton_transaction,
     handle_bot_blocked_error,
     init_db,
     save_payment,
-    save_telegram_stars_payment,
     save_ton_transaction,
     select_user,
     update_telegram_stars_payment_status,
@@ -1868,115 +1866,7 @@ async def ton_webhook(request: Request):
 # /api/subscription/price/stars moved to app/api/routers/subscription.py (Phase 1, Slice 11).
 
 
-@app.post("/api/payment/telegram-stars/create-invoice", response_model=TelegramStarsInvoiceResponse)
-async def create_telegram_stars_invoice(request: Request):
-    """
-    Создает инвойс для оплаты через Telegram Stars.
-    """
-    try:
-        raw_data = await request.json()
-        invoice_data = CreateTelegramStarsInvoice(**raw_data)
-    except ValidationError as e:
-        logger.error(f"Ошибка валидации данных для создания Telegram Stars инвойса: {e.errors()}")
-        raise HTTPException(
-            status_code=422, detail={"message": "Validation error", "errors": e.errors()}
-        )
-    except Exception as e:
-        logger.error(f"Ошибка обработки запроса Telegram Stars инвойса: {e}")
-        raise HTTPException(status_code=400, detail="Invalid request data")
-
-    # Обновляем активность пользователя
-    await update_user_activity(invoice_data.user_id)
-
-    # Проверяем подписку пользователя
-    user = await select_user(invoice_data.user_id)
-    if user and await check_user_subscription(invoice_data.user_id):
-        subscription_expires = user.subscription.isoformat() if user.subscription else None
-        logger.info(
-            f"Пользователь {invoice_data.user_id} уже имеет активную подписку до {subscription_expires}"
-        )
-        return {"status": "subscription_active", "message": "У вас уже есть активная подписка"}
-
-    try:
-        # Конвертируем цену в Stars если не указано
-        stars_amount = invoice_data.stars_amount
-        if not stars_amount:
-            stars_amount = convert_usd_to_stars(invoice_data.price)
-
-        # Создаем компактный payload для инвойса (лимит Telegram: 128 байт)
-        import json
-
-        timestamp = int(time.time())
-        payload_data = {
-            "pid": invoice_data.payment_id,
-            "uid": invoice_data.user_id,
-            "p": invoice_data.price,
-            "c": invoice_data.currency,
-            "t": timestamp,
-        }
-        payload = json.dumps(payload_data, separators=(",", ":"))  # Компактная сериализация
-
-        # Проверяем длину payload
-        if len(payload.encode("utf-8")) > 128:
-            logger.error(f"Payload слишком длинный: {len(payload.encode('utf-8'))} байт > 128")
-            # Сокращаем payload еще больше
-            payload_data = {
-                "pid": invoice_data.payment_id[:20],  # Обрезаем до 20 символов
-                "uid": invoice_data.user_id,
-                "t": timestamp,
-            }
-            payload = json.dumps(payload_data, separators=(",", ":"))
-
-            if len(payload.encode("utf-8")) > 128:
-                # В крайнем случае используем минимальный payload
-                payload = f"stars_{invoice_data.user_id}_{timestamp}"
-                if len(payload.encode("utf-8")) > 128:
-                    payload = f"s_{invoice_data.user_id}_{timestamp}"[
-                        :120
-                    ]  # Обрезаем до 120 символов
-
-        logger.info(f"Payload для инвойса (длина: {len(payload.encode('utf-8'))} байт): {payload}")
-
-        # Сохраняем платеж в базу данных со статусом pending
-        await save_telegram_stars_payment(
-            payment_id=invoice_data.payment_id,
-            user_id=invoice_data.user_id,
-            stars_amount=stars_amount,
-            original_price=invoice_data.price,
-            original_currency=invoice_data.currency,
-            status="pending",
-            invoice_payload=payload,
-        )
-
-        # Создаем инвойс через Telegram Bot API
-        try:
-            invoice_link = await bot.create_invoice_link(
-                title=invoice_data.title,
-                description=invoice_data.description,
-                payload=payload,
-                provider_token="",  # Пустой для Telegram Stars
-                currency="XTR",
-                prices=[{"amount": stars_amount, "label": invoice_data.title}],
-                photo_url=invoice_data.photo_url,
-            )
-
-            logger.info(
-                f"Создан Telegram Stars инвойс: payment_id={invoice_data.payment_id}, user_id={invoice_data.user_id}, stars={stars_amount}"
-            )
-
-            return TelegramStarsInvoiceResponse(
-                invoice_link=invoice_link,
-                payment_id=invoice_data.payment_id,
-                stars_amount=stars_amount,
-            )
-
-        except Exception as e:
-            logger.error(f"Ошибка создания инвойса через Telegram Bot API: {e}")
-            raise HTTPException(status_code=500, detail="Failed to create Telegram invoice")
-
-    except Exception as e:
-        logger.error(f"Неожиданная ошибка при создании Telegram Stars инвойса: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+# /api/payment/telegram-stars/create-invoice moved to app/api/routers/payments.py (Slice 11).
 
 
 @app.post("/api/payment/telegram-stars/webhook")

@@ -64,6 +64,12 @@ def test_telegram_stars_statistics_requires_admin(client):
     assert client.get("/api/payment/telegram-stars/statistics").status_code == 403
 
 
+def test_telegram_stars_create_invoice_validates_body(client):
+    """payments router mounted: invalid create-invoice body fails validation (422) before any DB/bot call."""
+    resp = client.post("/api/payment/telegram-stars/create-invoice", json={})
+    assert resp.status_code == 422
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):
