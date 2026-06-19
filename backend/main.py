@@ -5,7 +5,6 @@ import ipaddress
 import json
 import logging
 import os
-import time  # Add time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta  # Add timedelta
 
@@ -27,7 +26,6 @@ from fastapi import (
     Request,
 )
 from fastapi.responses import JSONResponse, PlainTextResponse
-from pydantic import ValidationError
 
 # from aiogram.filters import Command # Если не используется в main.py напрямую
 from starlette.middleware.cors import CORSMiddleware
@@ -49,16 +47,12 @@ from bot_handlers import create_router
 from celery_config import celery_app
 from constants import ADMIN_IDS, SITE_URL, WHITE_LIST_IPS_ROBOKASSA
 from db_com import (
-    check_user_subscription,
     get_telegram_stars_payment,
-    get_ton_transaction,
     handle_bot_blocked_error,
     init_db,
     save_payment,
-    save_ton_transaction,
     select_user,
     update_telegram_stars_payment_status,
-    update_user_activity,
     update_user_subscription,
 )
 from logger_config import logger
@@ -1059,165 +1053,7 @@ async def payment_webhook(request: Request):
 # /api/payment/stripe/create-payment-intent moved to app/api/routers/payments.py (Slice B).
 
 
-@app.post("/api/ton-payment/notify")
-async def notify_ton_payment(request: Request):
-    """
-    Уведомляет сервер о завершенной TON транзакции от фронтенда.
-    Этот эндпоинт вызывается после успешного выполнения транзакции через TON Connect.
-    """
-    # Получаем и валидируем данные
-    try:
-        raw_data = await request.json()
-        notification_data = TonPaymentNotification(**raw_data)
-    except ValidationError as e:
-        logger.error(f"Ошибка валидации уведомления TON: {e.errors()}")
-        raise HTTPException(
-            status_code=422, detail={"message": "Validation error", "errors": e.errors()}
-        )
-    except Exception as e:
-        logger.error(f"Ошибка обработки уведомления TON: {e}")
-        raise HTTPException(status_code=400, detail="Invalid request data")
-
-    # Обновляем активность пользователя
-    await update_user_activity(notification_data.user_id)
-
-    # Проверяем подписку пользователя
-    user = await select_user(notification_data.user_id)
-    if user and await check_user_subscription(notification_data.user_id):
-        subscription_expires = user.subscription.isoformat() if user.subscription else None
-        logger.info(
-            f"Пользователь {notification_data.user_id} уже имеет активную подписку до {subscription_expires}"
-        )
-        return {
-            "status": "subscription_active",
-            "message": "У вас уже есть активную подписку",
-            "subscription_expires": subscription_expires,
-            "has_subscription": True,
-        }
-
-    try:
-        transaction_hash = notification_data.transaction.get("hash", "")
-        transaction_boc = notification_data.transaction.get("boc", "")
-
-        if not transaction_hash:
-            logger.error("Отсутствует hash транзакции в уведомлении")
-            raise HTTPException(status_code=400, detail="Missing transaction hash")
-
-        logger.info(
-            f"Получено уведомление о TON транзакции: Hash={transaction_hash}, Amount={notification_data.amount} TON, User={notification_data.user_id}"
-        )
-
-        # On-chain проверка перед активацией (fail-closed)
-        if not await verify_ton_transaction(
-            transaction_hash, getattr(notification_data, "price", 0)
-        ):
-            logger.error(f"TON транзакция не прошла on-chain проверку: {transaction_hash}")
-            raise HTTPException(status_code=400, detail="TON transaction not verified")
-
-        # Активируем подписку
-        if user:
-            # Проверяем, есть ли у пользователя подписка или она истекла
-            if user.subscription is None or user.subscription < datetime.utcnow():
-                subscription_end_date = datetime.utcnow() + timedelta(days=PROBATION_PERIOD_DAYS)
-                await update_user_subscription(notification_data.user_id, subscription_end_date)
-                logger.info(
-                    f"Для пользователя {notification_data.user_id} активирована подписка до {subscription_end_date} (TON фронтенд)."
-                )
-
-                # Определяем сообщение в зависимости от языка пользователя
-                language_code = user.language_code or "en"
-                messages = {
-                    "ru": f"🎉 Поздравляем! Ваша подписка активирована на {PROBATION_PERIOD_DAYS} дней до {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. Наслаждайтесь!",
-                    "en": f"🎉 Congratulations! Your subscription has been activated for {PROBATION_PERIOD_DAYS} days until {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. Enjoy!",
-                    "es": f"🎉 ¡Felicitaciones! Tu suscripción ha sido activada por {PROBATION_PERIOD_DAYS} días hasta el {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. ¡Disfrútala!",
-                    "it": f"🎉 Congratulazioni! Il tuo abbonamento è stato attivato per {PROBATION_PERIOD_DAYS} giorni fino al {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC. Divertiti!",
-                    "uz": f"🎉 Табриклаймиз! Сизнинг обунангиз {PROBATION_PERIOD_DAYS} кунга {subscription_end_date.strftime('%Y-%m-%d %H:%M')} UTC гача фаоллаштирилди. Бахр олинг!",
-                }
-
-                message = messages.get(language_code, messages["en"])
-
-                try:
-                    await bot.send_message(chat_id=notification_data.user_id, text=message)
-                except Exception as e:
-                    logger.error(
-                        f"Не удалось отправить сообщение пользователю {notification_data.user_id} о подписке (TON фронтенд): {e}"
-                    )
-                    await handle_bot_blocked_error(notification_data.user_id, e)
-            else:
-                logger.info(
-                    f"У пользователя {notification_data.user_id} уже есть активная подписка до {user.subscription}. Не активируем новую."
-                )
-        else:
-            logger.warning(
-                f"Пользователь с Telegram ID {notification_data.user_id} не найден при обработке TON уведомления."
-            )
-            raise HTTPException(status_code=404, detail="User not found")
-
-        # Сохраняем платеж в базу данных
-        await save_payment(
-            user_id=notification_data.user_id,
-            out_sum=f"{notification_data.amount:.9f}",  # Сохраняем с точностью до nanoTON
-            inv_id=f"ton_frontend_{int(time.time())}",
-            fee="0",
-            email="",
-            payment_method="ton_frontend",
-            inc_curr_label="TON",
-            signature_value=transaction_hash,
-            status="success",
-            raw_data={
-                "transaction_hash": transaction_hash,
-                "transaction_boc": transaction_boc,
-                "amount_ton": notification_data.amount,
-                "price": notification_data.price,
-                "source": "frontend_notification",
-                "transaction_data": notification_data.transaction,
-            },
-        )
-
-        # Отправляем успешное сообщение через WebSocket
-        success_message = (
-            f"TON payment successful! Your subscription is activated until {user.subscription.strftime('%Y-%m-%d %H:%M')} UTC."
-            if user and user.subscription
-            else "TON payment successful! Your subscription is activated."
-        )
-
-        # Send to specific user
-        websocket_result = await manager.send_payment_success(
-            notification_data.user_id, success_message
-        )
-        if websocket_result:
-            logger.info(
-                f"Отправлено сообщение об успешной оплате TON через WebSocket пользователю {notification_data.user_id}"
-            )
-        else:
-            logger.warning(
-                f"Не удалось отправить сообщение об успешной оплате TON через WebSocket пользователю {notification_data.user_id}"
-            )
-
-        # Broadcast to all status connections
-        broadcast_result = await manager.broadcast_payment_success(success_message)
-        if broadcast_result:
-            logger.info(
-                "Отправлено сообщение об успешной оплате TON через WebSocket всем status-соединениям"
-            )
-        else:
-            logger.warning(
-                "Не удалось отправить сообщение об успешной оплате TON через WebSocket status-соединениям"
-            )
-
-        return {
-            "status": "success",
-            "message": "Payment processed successfully",
-            "subscription_expires": user.subscription.isoformat()
-            if user and user.subscription
-            else None,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Неожиданная ошибка при обработке уведомления TON: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+# /api/ton-payment/notify moved to app/api/routers/payments.py (Slice C4).
 
 
 # notify_admins_payment_failed moved to app/services/payment_service.py (Slice A).
@@ -1270,15 +1106,7 @@ async def notify_admins_stripe_payment_failed(
 # /api/payment/robokassa/webhook moved to app/api/routers/payments.py (Slice A).
 
 
-@app.post("/api/payment/ton/webhook")
-async def ton_webhook(request: Request):
-    """
-    Отдельный endpoint для обработки webhook от TON Connect
-    """
-    logger.info("Получен вебхук TON Connect.")
-
-    # Для TON Connect не проверяем IP, так как используется подпись транзакции
-    return await handle_ton_webhook(request)
+# /api/payment/ton/webhook moved to app/api/routers/payments.py (Slice C4).
 
 
 # WebSocket payment routes moved to app/api/routers/payments_ws.py (Phase 1, Slice 11).
@@ -1542,160 +1370,7 @@ from app.services.payment_service import (  # noqa: F401, E402
 )
 
 
-@app.post("/api/ton-payment")
-async def handle_ton_payment(request: Request):
-    """
-    Обрабатывает уведомления о TON платежах от фронтенда.
-    Создает запись в базе данных для транзакции со статусом pending.
-    """
-    try:
-        raw_data = await request.json()
-        payment_data = TonPaymentNotification(**raw_data)
-    except ValidationError as e:
-        logger.error(f"Ошибка валидации TON платежа: {e.errors()}")
-        raise HTTPException(
-            status_code=422, detail={"message": "Validation error", "errors": e.errors()}
-        )
-    except Exception as e:
-        logger.error(f"Ошибка обработки TON платежа: {e}")
-        raise HTTPException(status_code=400, detail="Invalid request data")
-
-    # Конвертируем user_id в int
-    user_id = int(payment_data.user_id)
-
-    # Обновляем активность пользователя
-    await update_user_activity(user_id)
-
-    # Проверяем существование пользователя
-    user = await select_user(user_id)
-    if not user:
-        logger.warning(f"Пользователь с ID {user_id} не найден")
-        raise HTTPException(status_code=404, detail="User not found")
-
-    # Проверяем активную подписку
-    if await check_user_subscription(user_id):
-        subscription_expires = user.subscription.isoformat() if user.subscription else None
-        logger.info(f"Пользователь {user_id} уже имеет активную подписку до {subscription_expires}")
-        return {
-            "status": "subscription_active",
-            "payment_id": payment_data.payment_id,
-            "message": "У вас уже есть активная подписка",
-        }
-
-    try:
-        # Извлекаем BOC данные
-        boc_data = payment_data.transaction.get("boc", "")
-        if not boc_data:
-            logger.error("Отсутствуют BOC данные в транзакции")
-            raise HTTPException(status_code=400, detail="Missing BOC data in transaction")
-
-        # Сохраняем транзакцию в базу данных
-        await save_ton_transaction(
-            payment_id=payment_data.payment_id,
-            user_id=user_id,
-            transaction_hash=boc_data,
-            wallet_address=payment_data.wallet_address,
-            amount_ton=float(payment_data.amount),
-            amount_usd=payment_data.price,
-            status=payment_data.status,
-            boc_data=boc_data,
-            timestamp=payment_data.timestamp,
-        )
-
-        logger.info(
-            f"Сохранена TON транзакция: payment_id={payment_data.payment_id}, user_id={user_id}, amount={payment_data.amount} TON"
-        )
-
-        # Если транзакция уже подтверждена, активируем подписку (после on-chain проверки)
-        if payment_data.status == "confirmed":
-            if not await verify_ton_transaction(
-                payment_data.transaction.get("hash", ""), getattr(payment_data, "price", 0)
-            ):
-                logger.error("TON транзакция не прошла on-chain проверку")
-                raise HTTPException(status_code=400, detail="TON transaction not verified")
-            await activate_subscription_for_ton_payment(user_id, payment_data.price)
-            logger.info(f"Подписка активирована для пользователя {user_id}")
-
-        return {
-            "status": "success",
-            "payment_id": payment_data.payment_id,
-            "message": "Payment notification received",
-        }
-
-    except Exception as e:
-        logger.error(f"Ошибка при обработке TON платежа: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
-
-
-@app.post("/api/ton-transaction-status")
-async def check_ton_transaction_status(request: Request):
-    """
-    Проверяет статус транзакции в блокчейне TON.
-    Возвращает текущий статус транзакции.
-    """
-    try:
-        raw_data = await request.json()
-        status_request = TonTransactionStatusRequest(**raw_data)
-    except ValidationError as e:
-        logger.error(f"Ошибка валидации запроса статуса TON: {e.errors()}")
-        raise HTTPException(
-            status_code=422, detail={"message": "Validation error", "errors": e.errors()}
-        )
-    except Exception as e:
-        logger.error(f"Ошибка обработки запроса статуса TON: {e}")
-        raise HTTPException(status_code=400, detail="Invalid request data")
-
-    # Конвертируем user_id в int
-    user_id = int(status_request.user_id)
-
-    # Обновляем активность пользователя
-    await update_user_activity(user_id)
-
-    try:
-        # Получаем транзакцию из базы данных
-        transaction = await get_ton_transaction(status_request.transaction_hash, user_id)
-
-        if not transaction:
-            logger.warning(
-                f"Транзакция не найдена: hash={status_request.transaction_hash}, user_id={user_id}"
-            )
-            return TonTransactionStatusResponse(
-                status="pending", transaction_hash=status_request.transaction_hash
-            )
-
-        # В реальном приложении здесь должна быть проверка через TON API
-        # Для демонстрации возвращаем статус из базы данных
-        current_status = transaction.get("status", "pending")
-
-        # Если статус подтвержден, активируем подписку (если еще не активирована)
-        if current_status == "confirmed":
-            user = await select_user(user_id)
-            if user and not await check_user_subscription(user_id):
-                expected_ton = transaction.get("amount_ton") or transaction.get("amount") or 0
-                if not await verify_ton_transaction(status_request.transaction_hash, expected_ton):
-                    logger.error("TON транзакция не прошла on-chain проверку (status)")
-                else:
-                    await activate_subscription_for_ton_payment(
-                        user_id, transaction.get("amount_usd", 0)
-                    )
-                    logger.info(
-                        f"Подписка активирована для пользователя {user_id} при проверке статуса"
-                    )
-
-        return TonTransactionStatusResponse(
-            status=current_status,
-            transaction_hash=status_request.transaction_hash,
-            block_id=transaction.get("block_id"),
-            timestamp=transaction.get("timestamp"),
-            amount=str(
-                int(float(transaction.get("amount_ton", 0)) * 1_000_000_000)
-            ),  # Конвертируем в nanoTON
-            fee=transaction.get("fee"),
-        )
-
-    except Exception as e:
-        logger.error(f"Ошибка при проверке статуса TON транзакции: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+# /api/ton-payment and /api/ton-transaction-status moved to app/api/routers/payments.py (Slice C4).
 
 
 # activate_subscription_for_ton_payment moved to app/services/payment_service.py (Slice C2).

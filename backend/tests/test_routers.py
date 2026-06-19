@@ -100,6 +100,13 @@ def test_stripe_create_validates_body(client):
     assert resp.status_code == 422
 
 
+def test_ton_routes_validate_body(client):
+    """payments router mounted: TON routes reject invalid bodies (422) before any DB/chain call."""
+    assert client.post("/api/ton-payment/notify", json={}).status_code == 422
+    assert client.post("/api/ton-payment", json={}).status_code == 422
+    assert client.post("/api/ton-transaction-status", json={}).status_code == 422
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):
