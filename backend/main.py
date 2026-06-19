@@ -23,13 +23,9 @@ from aiogram.types import (
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from dotenv import load_dotenv
 from fastapi import (
-    Body,
-    Depends,
     FastAPI,
     HTTPException,
     Request,
-    WebSocket,
-    WebSocketDisconnect,
 )
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ValidationError, validator
@@ -55,15 +51,9 @@ from celery_config import celery_app
 from constants import ADMIN_IDS, SITE_URL, WHITE_LIST_IPS_ROBOKASSA
 from db_com import (
     check_user_subscription,
-    convert_price_to_stars,
     convert_usd_to_stars,
-    get_client_ip,
-    get_subscription_by_language,
-    get_subscription_for_user,
     get_telegram_stars_payment,
-    get_telegram_stars_payment_statistics,
     get_ton_transaction,
-    get_trial_notify_attempts,
     handle_bot_blocked_error,
     init_db,
     save_payment,
@@ -442,9 +432,8 @@ class CreateTonPayment(BaseModel):
         return v.lower()
 
 
-# LanguageRequest / UserPriceRequest moved to app/schemas/user.py (Phase 1, Slice 4b);
-# still imported here because the price routes (inline below) use them.
-from app.schemas.user import LanguageRequest, UserPriceRequest  # noqa: F401
+# LanguageRequest / UserPriceRequest now live in app/schemas/user.py and are used by the
+# subscription router (Phase 1, Slice 11) — no longer imported here.
 
 # WebSocket ConnectionManager moved to app/services/notification_service.py (Phase 1);
 # re-exported so `from main import ConnectionManager, manager` (conftest/tests) keeps working.
@@ -494,6 +483,7 @@ setup_metrics(app)
 from app.api.routers.admin import router as admin_router
 from app.api.routers.diagnostics import router as diagnostics_router
 from app.api.routers.payments import router as payments_router
+from app.api.routers.payments_ws import router as payments_ws_router
 from app.api.routers.stories import router as stories_router
 from app.api.routers.subscription import router as subscription_router
 from app.api.routers.users import router as users_router
@@ -504,6 +494,7 @@ app.include_router(users_router)
 app.include_router(subscription_router)
 app.include_router(stories_router)
 app.include_router(payments_router)
+app.include_router(payments_ws_router)
 
 # require_admin moved to app/api/deps.py (Phase 1), imported above.
 
@@ -2077,445 +2068,25 @@ async def ton_webhook(request: Request):
     return await handle_ton_webhook(request)
 
 
-@app.websocket("/ws/payment/{user_id}")
-async def websocket_endpoint(websocket: WebSocket, user_id: int):
-    """
-    WebSocket endpoint for payment notifications.
-    Client should connect to this endpoint during payment process.
-    When payment is successful, a success message will be sent through this connection.
-    """
-    try:
-        await manager.connect(websocket, user_id)
-        logger.info(f"WebSocket connection established for user {user_id}")
-
-        try:
-            # Keep the connection open until client disconnects
-            while True:
-                # Wait for any message from client (just to keep connection alive)
-                data = await websocket.receive_text()
-        except WebSocketDisconnect:
-            logger.info(f"WebSocket disconnected for user {user_id}")
-        finally:
-            # Clean up the connection
-            manager.disconnect(user_id)
-    except Exception as e:
-        logger.error(f"Error in WebSocket connection for user {user_id}: {e}")
-        if user_id in manager.active_connections:
-            manager.disconnect(user_id)
+# WebSocket payment routes moved to app/api/routers/payments_ws.py (Phase 1, Slice 11).
 
 
-@app.websocket("/api/payment/status")
-async def status_websocket_endpoint(websocket: WebSocket):
-    """
-    WebSocket endpoint for payment status notifications without user_id.
-    This endpoint is used by the frontend to receive payment status updates.
-    """
-    try:
-        await manager.connect_status(websocket)
-        logger.info("WebSocket status connection established")
-
-        try:
-            # Keep the connection open until client disconnects
-            while True:
-                # Wait for any message from client (just to keep connection alive)
-                data = await websocket.receive_text()
-        except WebSocketDisconnect:
-            logger.info("WebSocket status connection disconnected")
-        finally:
-            # Clean up the connection
-            manager.disconnect_status(websocket)
-    except Exception as e:
-        logger.error(f"Error in WebSocket status connection: {e}")
-        manager.disconnect_status(websocket)
+# /api/subscription/price/user moved to app/api/routers/subscription.py (Phase 1, Slice 11).
 
 
-@app.post("/api/subscription/price/user")
-async def get_subscription_price_for_user(request: UserPriceRequest, http_request: Request):
-    """
-    Возвращает цену подписки для пользователя на основе его IP адреса.
-
-    POST параметры от фронтенда:
-    {
-        "user_id": 123456789  // Telegram ID пользователя
-    }
-
-    Возвращает:
-    {
-        "country": "RU",
-        "language": "ru",
-        "price": 190.0,
-        "currency": "RUB",
-        "description": "Подписка на StoryCheck"
-    }
-    """
-    # Проверяем rate limiting (максимум 5 запросов в 10 секунд)
-    if not rate_limiter.is_allowed(
-        request.user_id, "price-user", window_seconds=10, max_requests=5
-    ):
-        logger.warning(f"Rate limit превышен для пользователя {request.user_id} (price-user)")
-        raise HTTPException(status_code=429, detail="Too many requests, please wait")
-
-    # Проверяем кеш
-    cache_key = f"price_user_{request.user_id}"
-    cached_result = rate_limiter.get_cached(cache_key)
-    if cached_result:
-        logger.debug(f"Возвращаем кешированную цену для пользователя {request.user_id}")
-        return cached_result
-
-    logger.info(f"POST запрос цены подписки для пользователя: {request.user_id}")
-
-    # Обновляем активность пользователя
-    await update_user_activity(request.user_id)
-
-    # Получаем заголовки запроса для определения IP
-    request_headers = dict(http_request.headers)
-    client_ip = get_client_ip(request_headers)
-    logger.debug(f"IP адрес запроса: {client_ip}")
-
-    # Получаем подходящую подписку для пользователя
-    subscription = await get_subscription_for_user(request.user_id, request_headers)
-
-    if not subscription:
-        logger.error(f"Не найдена подписка для пользователя {request.user_id}")
-        raise HTTPException(status_code=404, detail="Subscription not found")
-
-    # Определяем страну и язык пользователя
-    user = await select_user(request.user_id)
-    country_code = user.country_code if user else "DEFAULT"
-    language_code = user.language_code if user else subscription.language_code or "en"
-
-    logger.info(
-        f"Возвращаем цену для пользователя {request.user_id}: {subscription.price} {subscription.currency} (страна: {country_code})"
-    )
-
-    response_data = {
-        "country": country_code,
-        "language": language_code,
-        "price": float(subscription.price),
-        "currency": subscription.currency,
-        "description": subscription.description,
-        "stars_amount": subscription.stars_amount
-        or convert_price_to_stars(subscription.price, subscription.currency),
-    }
-
-    logger.debug(f"Ответ: {response_data}")
-
-    # Кешируем результат
-    rate_limiter.set_cache(cache_key, response_data)
-    return response_data
-
-
-@app.post("/api/subscription/price")
-async def get_subscription_price_by_language(request: LanguageRequest):
-    """
-    УСТАРЕВШИЙ ENDPOINT: Возвращает цену подписки в зависимости от языка пользователя.
-    Рекомендуется использовать /api/subscription/price/user для более точного определения цены по IP.
-
-    POST параметры от фронтенда:
-    {
-        "language_code": "ru"  // Код языка: ru, en, es, de, fr, it, pt-br, tr, uz, ar, uk
-    }
-
-    Возвращает:
-    {
-        "language": "ru",
-        "price": 190.0,
-        "currency": "RUB",
-        "description": "Подписка на StoryCheck"
-    }
-    """
-    logger.warning(f"УСТАРЕВШИЙ ENDPOINT: запрос цены подписки для языка: {request.language_code}")
-
-    # Валидация входных данных
-    if not request.language_code or not request.language_code.strip():
-        logger.warning("Получен пустой language_code")
-        raise HTTPException(status_code=400, detail="language_code is required and cannot be empty")
-
-    language = request.language_code.lower().strip()
-    logger.debug(f"Обработанный язык: {language}")
-
-    # Получаем подписку из базы данных
-    subscription = await get_subscription_by_language(language)
-
-    # Если язык не найден, используем английский по умолчанию
-    if not subscription:
-        logger.info(
-            f"Подписка для языка '{language}' не найдена, используем английский по умолчанию"
-        )
-        subscription = await get_subscription_by_language("en")
-        language = "en"
-
-    if not subscription:
-        logger.error(
-            f"Не найдена подписка для языка {request.language_code} и английского по умолчанию"
-        )
-        raise HTTPException(status_code=404, detail="Subscription not found")
-
-    logger.info(
-        f"Возвращаем цену для языка {language}: {subscription.price} {subscription.currency}"
-    )
-
-    response_data = {
-        "language": language,
-        "price": float(subscription.price),
-        "currency": subscription.currency,
-        "description": subscription.description,
-        "stars_amount": subscription.stars_amount
-        or convert_price_to_stars(subscription.price, subscription.currency),
-    }
-
-    logger.debug(f"Ответ: {response_data}")
-    return response_data
+# /api/subscription/price moved to app/api/routers/subscription.py (Phase 1, Slice 11).
 
 
 # admin/debug routes moved to app/api/routers/admin.py (Phase 1, Slice 11).
 
 
-@app.post("/api/user/subscription-status")
-async def get_user_subscription_status(data: dict = Body(...)):
-    """
-    Возвращает статус подписки пользователя
-    """
-    user_id = data.get("user_id")
-    if user_id is None:
-        return {"success": False, "error": "user_id is required"}
-
-    # Проверяем rate limiting (максимум 3 запроса в 10 секунд)
-    if not rate_limiter.is_allowed(
-        user_id, "subscription-status", window_seconds=10, max_requests=3
-    ):
-        logger.warning(f"Rate limit превышен для пользователя {user_id} (subscription-status)")
-        return {"success": False, "error": "Too many requests, please wait"}
-
-    # Проверяем кеш
-    cache_key = f"subscription_status_{user_id}"
-    cached_result = rate_limiter.get_cached(cache_key)
-    if cached_result:
-        logger.debug(f"Возвращаем кешированный статус подписки для пользователя {user_id}")
-        return cached_result
-
-    logger.info(f"Запрос статуса подписки для пользователя {user_id}")
-
-    # Обновляем активность пользователя
-    await update_user_activity(user_id)
-
-    try:
-        user = await select_user(user_id)
-        if not user:
-            return {"success": False, "error": "User not found"}
-
-        # Проверяем подписку
-        has_active_subscription = await check_user_subscription(user_id)
-        has_expired_subscription = user.subscription and user.subscription < datetime.utcnow()
-        trial_attempts = await get_trial_notify_attempts(user_id)
-
-        # Определяем статус
-        if has_active_subscription:
-            status = "subscription_active"
-        elif has_expired_subscription:
-            status = "subscription_expired"
-        else:
-            status = "trial_active" if trial_attempts > 0 else "trial_expired"
-
-        result = {
-            "success": True,
-            "status": status,
-            "has_subscription": has_active_subscription,
-            "subscription_expires": user.subscription.isoformat() if user.subscription else None,
-            "trial_attempts": trial_attempts if not has_active_subscription else None,
-        }
-
-        # Кешируем результат
-        rate_limiter.set_cache(cache_key, result)
-        return result
-
-    except Exception as e:
-        logger.error(f"Ошибка при получении статуса подписки для пользователя {user_id}: {e}")
-        return {"success": False, "error": str(e)}
+# /api/user/subscription-status moved to app/api/routers/users.py (Phase 1, Slice 11).
 
 
-@app.post("/api/subscription/price/ton")
-async def get_ton_subscription_price(request: UserPriceRequest, http_request: Request):
-    """
-    Возвращает цену подписки в TON для пользователя на основе его данных.
-
-    POST параметры:
-    {
-        "user_id": 123456789  // Telegram ID пользователя
-    }
-
-    Возвращает:
-    {
-        "country": "RU",
-        "language": "ru",
-        "price": 1.5,
-        "currency": "TON",
-        "description": "StoryCheck Subscription",
-        "price_usd": 2.99,  // Примерная цена в USD для справки
-        "exchange_rate": 1.99  // Примерный курс TON/USD
-    }
-    """
-    # Проверяем rate limiting (максимум 5 запросов в 10 секунд)
-    if not rate_limiter.is_allowed(request.user_id, "price-ton", window_seconds=10, max_requests=5):
-        logger.warning(f"Rate limit превышен для пользователя {request.user_id} (price-ton)")
-        raise HTTPException(status_code=429, detail="Too many requests, please wait")
-
-    # Проверяем кеш
-    cache_key = f"price_ton_{request.user_id}"
-    cached_result = rate_limiter.get_cached(cache_key)
-    if cached_result:
-        logger.debug(f"Возвращаем кешированную цену TON для пользователя {request.user_id}")
-        return cached_result
-
-    logger.info(f"Запрос цены подписки в TON для пользователя: {request.user_id}")
-
-    # Обновляем активность пользователя
-    await update_user_activity(request.user_id)
-
-    # Получаем заголовки запроса для определения IP
-    request_headers = dict(http_request.headers)
-    client_ip = get_client_ip(request_headers)
-    logger.debug(f"IP адрес запроса: {client_ip}")
-
-    # Получаем подходящую подписку для пользователя
-    subscription = await get_subscription_for_user(request.user_id, request_headers)
-
-    if not subscription:
-        logger.error(f"Не найдена подписка для пользователя {request.user_id}")
-        raise HTTPException(status_code=404, detail="Subscription not found")
-
-    # Определяем страну и язык пользователя
-    user = await select_user(request.user_id)
-    country_code = user.country_code if user else "DEFAULT"
-    language_code = user.language_code if user else subscription.language_code or "en"
-
-    # Примерный курс TON/USD (в реальном приложении нужно получать из API)
-    # Это можно кешировать на более длительный период
-    ton_usd_rate = 2.00  # Примерный курс: 1 TON = 2 USD
-
-    # Вычисляем цену в TON на основе цены в USD
-    price_usd = float(subscription.price)
-    if subscription.currency == "USD":
-        price_ton = price_usd / ton_usd_rate
-    elif subscription.currency == "RUB":
-        # Примерный курс RUB/USD
-        rub_usd_rate = 0.011  # 1 RUB = 0.011 USD
-        price_usd = price_usd * rub_usd_rate
-        price_ton = price_usd / ton_usd_rate
-    else:
-        # Для других валют используем базовую цену
-        price_ton = 1.5  # Базовая цена в TON
-
-    # Округляем до разумного количества знаков после запятой
-    price_ton = round(price_ton, 2)
-
-    logger.info(
-        f"Возвращаем цену TON для пользователя {request.user_id}: {price_ton} TON (эквивалент {price_usd:.2f} USD)"
-    )
-
-    response_data = {
-        "country": country_code,
-        "language": language_code,
-        "price": price_ton,
-        "currency": "TON",
-        "description": "StoryCheck Subscription",
-        "price_usd": round(price_usd, 2),
-        "exchange_rate": ton_usd_rate,
-    }
-
-    logger.debug(f"Ответ: {response_data}")
-
-    # Кешируем результат на 1 минуту (курс валют может меняться)
-    rate_limiter.set_cache(cache_key, response_data)
-    return response_data
+# /api/subscription/price/ton moved to app/api/routers/subscription.py (Phase 1, Slice 11).
 
 
-@app.post("/api/subscription/price/stars")
-async def get_stars_subscription_price(request: UserPriceRequest, http_request: Request):
-    """
-    Возвращает цену подписки в Telegram Stars для пользователя на основе его данных.
-
-    POST параметры:
-    {
-        "user_id": 123456789  // Telegram ID пользователя
-    }
-
-    Возвращает:
-    {
-        "country": "RU",
-        "language": "ru",
-        "price": 231,
-        "currency": "XTR",
-        "description": "StoryCheck Subscription",
-        "price_usd": 2.99,  // Примерная цена в USD для справки
-        "exchange_rate": 77,  // Курс Stars/USD
-        "stars_amount": 231  // Количество Stars
-    }
-    """
-    # Проверяем rate limiting (максимум 5 запросов в 10 секунд)
-    if not rate_limiter.is_allowed(
-        request.user_id, "price-stars", window_seconds=10, max_requests=5
-    ):
-        logger.warning(f"Rate limit превышен для пользователя {request.user_id} (price-stars)")
-        raise HTTPException(status_code=429, detail="Too many requests, please wait")
-
-    # Проверяем кеш
-    cache_key = f"price_stars_{request.user_id}"
-    cached_result = rate_limiter.get_cached(cache_key)
-    if cached_result:
-        logger.debug(f"Возвращаем кешированную цену Stars для пользователя {request.user_id}")
-        return cached_result
-
-    logger.info(f"Запрос цены подписки в Telegram Stars для пользователя: {request.user_id}")
-
-    # Обновляем активность пользователя
-    await update_user_activity(request.user_id)
-
-    # Получаем заголовки запроса для определения IP
-    request_headers = dict(http_request.headers)
-    client_ip = get_client_ip(request_headers)
-    logger.debug(f"IP адрес запроса: {client_ip}")
-
-    # Получаем подходящую подписку для пользователя
-    subscription = await get_subscription_for_user(request.user_id, request_headers)
-
-    if not subscription:
-        logger.error(f"Не найдена подписка для пользователя {request.user_id}")
-        raise HTTPException(status_code=404, detail="Subscription not found")
-
-    # Определяем страну и язык пользователя
-    user = await select_user(request.user_id)
-    country_code = user.country_code if user else "DEFAULT"
-    language_code = user.language_code if user else subscription.language_code or "en"
-
-    # Получаем количество Stars
-    stars_amount = subscription.stars_amount or convert_price_to_stars(
-        subscription.price, subscription.currency
-    )
-
-    # Конвертируем обратно в USD для справки
-    price_usd = stars_amount / 77.0  # 77 Stars = 1 USD
-
-    logger.info(
-        f"Возвращаем цену Stars для пользователя {request.user_id}: {stars_amount} Stars (эквивалент {price_usd:.2f} USD)"
-    )
-
-    response_data = {
-        "country": country_code,
-        "language": language_code,
-        "price": stars_amount,
-        "currency": "XTR",
-        "description": subscription.description,
-        "price_usd": round(price_usd, 2),
-        "exchange_rate": 77,
-        "stars_amount": stars_amount,
-    }
-
-    logger.debug(f"Ответ: {response_data}")
-
-    # Кешируем результат
-    rate_limiter.set_cache(cache_key, response_data)
-    return response_data
+# /api/subscription/price/stars moved to app/api/routers/subscription.py (Phase 1, Slice 11).
 
 
 @app.post("/api/payment/telegram-stars/create-invoice", response_model=TelegramStarsInvoiceResponse)
@@ -2797,52 +2368,7 @@ async def telegram_stars_webhook(request: Request):
         return JSONResponse(status_code=500, content={"ok": False})
 
 
-@app.get("/api/payment/telegram-stars/status/{payment_id}")
-async def get_telegram_stars_payment_status(payment_id: str):
-    """
-    Возвращает статус Telegram Stars платежа.
-    """
-    try:
-        payment = await get_telegram_stars_payment(payment_id)
-
-        if not payment:
-            raise HTTPException(status_code=404, detail="Payment not found")
-
-        return {
-            "payment_id": payment["payment_id"],
-            "user_id": payment["user_id"],
-            "status": payment["status"],
-            "stars_amount": payment["stars_amount"],
-            "original_price": payment["original_price"],
-            "original_currency": payment["original_currency"],
-            "created_at": payment["created_at"].isoformat() if payment["created_at"] else None,
-            "telegram_charge_id": payment["telegram_charge_id"],
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Ошибка получения статуса Telegram Stars платежа: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
-
-
-@app.get("/api/payment/telegram-stars/statistics", dependencies=[Depends(require_admin)])
-async def get_telegram_stars_statistics(days: int = 30):
-    """
-    Возвращает статистику по платежам Telegram Stars за указанное количество дней.
-    Доступен только администраторам.
-    """
-    try:
-        # В реальном приложении здесь должна быть проверка прав администратора
-        # Например: if user_id not in ADMIN_IDS: raise HTTPException(403, "Access denied")
-
-        stats = await get_telegram_stars_payment_statistics(days)
-
-        return {"success": True, "statistics": stats}
-
-    except Exception as e:
-        logger.error(f"Ошибка получения статистики Telegram Stars платежей: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+# telegram-stars status/statistics routes moved to app/api/routers/payments.py (Slice 11).
 
 
 @app.get("/api/payment/telegram-stars/result")
