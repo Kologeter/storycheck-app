@@ -642,6 +642,11 @@ async def on_startup(app: FastAPI):
 
 app = FastAPI(lifespan=on_startup)
 
+# Observability: default HTTP metrics + /metrics endpoint (Phase 4).
+from app.core.metrics import setup_metrics
+
+setup_metrics(app)
+
 # Аутентификация админских HTTP-эндпоинтов по токену из ADMIN_API_TOKEN.
 # Токен передаётся в заголовке X-Admin-Token. Если ADMIN_API_TOKEN не задан —
 # доступ закрыт (fail-closed), чтобы /api/admin/* не торчали открытыми.
