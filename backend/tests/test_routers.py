@@ -26,3 +26,10 @@ def test_delete_username_validates_required_fields(client):
     resp = client.post("/api/delete_username", json={})
     assert resp.status_code == 200
     assert resp.json() == {"success": False, "error": "user_id and username are required"}
+
+
+def test_getstory_rejects_empty_username(client):
+    """stories router mounted: an empty username short-circuits before any scraper/DB call."""
+    resp = client.post("/api/getstory", json={"user_id": 1, "searched_username": "   "})
+    assert resp.status_code == 200
+    assert resp.json() == {"error": "Username cannot be empty", "status": "invalid_input"}
