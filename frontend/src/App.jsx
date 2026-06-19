@@ -232,8 +232,11 @@ function App() {
         setIsFetchingPrices(false);
       }
     },
+    // deps intentionally omitted (checkIfFinlandIP/selectedPaymentMethod would re-create the
+    // callback on every render); behaviour unchanged.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [formatPrice, i18n, isFetchingPrices]
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // Загружаем цены при инициализации (ТОЛЬКО ОДИН РАЗ)
   useEffect(() => {
