@@ -76,9 +76,6 @@ def mock_db():
         patch(
             "main.get_trial_notify_attempts", new_callable=AsyncMock
         ) as get_trial_notify_attempts,
-        patch(
-            "main.decrement_trial_notify_attempts", new_callable=AsyncMock
-        ) as decrement_trial_notify_attempts,
         patch("main.save_payment", new_callable=AsyncMock) as save_payment,
         patch(
             "main.get_subscription_by_language", new_callable=AsyncMock
@@ -115,7 +112,6 @@ def mock_db():
             "update_user_subscription": update_user_subscription,
             "check_user_subscription": check_user_subscription,
             "get_trial_notify_attempts": get_trial_notify_attempts,
-            "decrement_trial_notify_attempts": decrement_trial_notify_attempts,
             "save_payment": save_payment,
             "get_subscription_by_language": get_subscription_by_language,
             "get_all_subscriptions": get_all_subscriptions,

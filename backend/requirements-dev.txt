@@ -12,5 +12,8 @@ bandit==1.8.2
 pip-audit==2.8.0
 # Tests & coverage
 pytest-cov==6.0.0
+# Bounds every test so a blocking call (e.g. a WebSocket receive or a live scraper) fails
+# fast instead of hanging CI/local runs.
+pytest-timeout==2.3.1
 # Git hooks
 pre-commit==4.1.0

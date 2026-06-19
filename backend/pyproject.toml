@@ -63,6 +63,8 @@ markers = [
 # not yet install pytest-cov) keeps passing. Run coverage explicitly:
 #   pytest --cov=. --cov-report=term-missing
 addopts = "-m 'not integration'"
+# Bound every test (pytest-timeout) so a hanging WebSocket/network call fails fast.
+timeout = 60
 
 # ─────────────────────────────── coverage.py ───────────────────────────────
 [tool.coverage.run]
