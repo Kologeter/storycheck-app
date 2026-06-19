@@ -24,9 +24,15 @@ os.environ.setdefault("STRIPE_PUBLISHABLE_KEY", "pk_test_123456789")
 os.environ.setdefault("STRIPE_WEBHOOK_SECRET", "whsec_test_123456789")
 os.environ.setdefault("PROBATION_PERIOD_DAYS", "7")
 os.environ.setdefault("HOST", "localhost")
+os.environ.setdefault("PORT", "5432")
 os.environ.setdefault("USER", "test")
 os.environ.setdefault("PASSWORD", "test")
 os.environ.setdefault("DATABASE", "test")
+# Required by app.core.config.Settings once config is centralised (Phase 1, Slice 1):
+# api_token/site_url/stars_price become required fields, so the test env must supply
+# them before `main` (and later `app.main`) is imported.
+os.environ.setdefault("SITE_URL", "https://test.example.com")
+os.environ.setdefault("STARS_PRICE", "100")
 
 # Import the FastAPI app and other necessary components
 from main import ConnectionManager, app, bot, celery_app, manager
