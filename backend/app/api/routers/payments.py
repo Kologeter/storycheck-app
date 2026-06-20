@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import ValidationError
 
-from app.api.deps import require_admin
+from app.api.deps import enforce_user_id_match, optional_telegram_user, require_admin
 from app.bot.instance import get_bot
 from app.core.config import settings
 from app.core.logging import logger
@@ -112,7 +112,9 @@ async def create_invoice(request_data: InvoiceRequest):
 
 
 @router.get("/api/payment/telegram-stars/status/{payment_id}")
-async def get_telegram_stars_payment_status(payment_id: str):
+async def get_telegram_stars_payment_status(
+    payment_id: str, trusted_uid: int | None = Depends(optional_telegram_user)
+):
     """
     Возвращает статус Telegram Stars платежа.
     """
@@ -121,6 +123,9 @@ async def get_telegram_stars_payment_status(payment_id: str):
 
         if not payment:
             raise HTTPException(status_code=404, detail="Payment not found")
+
+        # IDOR-защита: при валидном initData платёж обязан принадлежать аутентифицированному юзеру.
+        enforce_user_id_match(payment["user_id"], trusted_uid)
 
         return {
             "payment_id": payment["payment_id"],
@@ -1104,7 +1109,11 @@ async def check_ton_transaction_status(request: Request):
 
 
 @router.get("/api/payment/telegram-stars/result")
-async def telegram_stars_payment_result(payment_id: str | None = None, user_id: int | None = None):
+async def telegram_stars_payment_result(
+    payment_id: str | None = None,
+    user_id: int | None = None,
+    trusted_uid: int | None = Depends(optional_telegram_user),
+):
     """
     Возвращает результат платежа Telegram Stars для отображения на фронтенде.
     Аналогично result URL в Robokassa.
@@ -1128,6 +1137,9 @@ async def telegram_stars_payment_result(payment_id: str | None = None, user_id: 
 
         if not payment:
             return {"success": False, "error": "Payment not found", "message": "Платеж не найден"}
+
+        # IDOR-защита: при валидном initData платёж обязан принадлежать аутентифицированному юзеру.
+        enforce_user_id_match(payment["user_id"], trusted_uid)
 
         # Получаем информацию о пользователе
         user = await select_user(payment["user_id"])
@@ -1207,7 +1219,9 @@ async def telegram_stars_payment_result(payment_id: str | None = None, user_id: 
 
 
 @router.post("/api/payment/telegram-stars/result")
-async def telegram_stars_payment_result_post(request: Request):
+async def telegram_stars_payment_result_post(
+    request: Request, trusted_uid: int | None = Depends(optional_telegram_user)
+):
     """
     POST версия endpoint для результата платежа Telegram Stars.
     Принимает payment_id или user_id в теле запроса.
@@ -1239,6 +1253,9 @@ async def telegram_stars_payment_result_post(request: Request):
 
         if not payment:
             return {"success": False, "error": "Payment not found", "message": "Платеж не найден"}
+
+        # IDOR-защита: при валидном initData платёж обязан принадлежать аутентифицированному юзеру.
+        enforce_user_id_match(payment["user_id"], trusted_uid)
 
         # Получаем информацию о пользователе
         user = await select_user(payment["user_id"])

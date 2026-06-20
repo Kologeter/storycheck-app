@@ -82,3 +82,34 @@ def require_telegram_user(x_telegram_init_data: str = Header(default="")) -> int
     if user_id is None:
         raise HTTPException(status_code=401, detail="Invalid Telegram initData")
     return user_id
+
+
+def optional_telegram_user(x_telegram_init_data: str = Header(default="")) -> int | None:
+    """Backward-compatible variant of require_telegram_user for the IDOR hardening.
+
+    Returns the TRUSTED user id when valid initData is present, None when it is absent (so older
+    clients that don't send `X-Telegram-Init-Data` yet keep working). A PRESENT-but-INVALID
+    initData is still rejected (401) — a client that tries to authenticate must do so correctly.
+    Lets an endpoint enforce "the client user_id must equal the verified one" without breaking
+    clients that haven't adopted initData.
+    """
+    if not x_telegram_init_data:
+        return None
+    user_id = extract_user_id(x_telegram_init_data)
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Invalid Telegram initData")
+    return user_id
+
+
+def enforce_user_id_match(client_user_id, trusted_user_id: int | None) -> None:
+    """Block IDOR: if a verified Telegram user is known, the client-supplied user_id must match it.
+
+    No-op when trusted_user_id is None (no initData — backward compatible). Raises 403 on mismatch.
+    """
+    if trusted_user_id is None:
+        return
+    try:
+        if int(client_user_id) != int(trusted_user_id):
+            raise HTTPException(status_code=403, detail="user_id does not match authenticated user")
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Invalid user_id")
