@@ -201,6 +201,34 @@ def get_country_by_ip(ip_address: str) -> str | None:
     return None
 
 
+# Per-IP geolocation cache (successful lookups only) so repeated IPs don't re-hit the blocking
+# ip-api request. Bounded to avoid unbounded growth; failed lookups are not cached so transient
+# API errors can retry.
+_country_by_ip_cache: dict[str, str] = {}
+_COUNTRY_CACHE_MAX = 5000
+
+
+async def get_country_by_ip_async(ip_address: str) -> str | None:
+    """Async wrapper around get_country_by_ip.
+
+    Runs the blocking urllib geolocation lookup in the default executor so it never blocks the
+    event loop, and caches successful results per IP. Use this from async code instead of
+    calling get_country_by_ip directly.
+    """
+    if not ip_address:
+        return None
+    cached = _country_by_ip_cache.get(ip_address)
+    if cached is not None:
+        return cached
+    loop = asyncio.get_running_loop()
+    country_code = await loop.run_in_executor(None, get_country_by_ip, ip_address)
+    if country_code:
+        if len(_country_by_ip_cache) >= _COUNTRY_CACHE_MAX:
+            _country_by_ip_cache.clear()
+        _country_by_ip_cache[ip_address] = country_code
+    return country_code
+
+
 def get_country_by_language(language_code: str) -> str | None:
     """
     Определяет вероятную страну по языковому коду как fallback
@@ -629,7 +657,7 @@ async def save_user(
     # Определяем страну по IP адресу
     country_code = None
     if ip_address:
-        country_code = get_country_by_ip(ip_address)
+        country_code = await get_country_by_ip_async(ip_address)
         logger.debug(f"IP {ip_address} определен как страна: {country_code}")
 
     # Если не удалось определить страну по IP, пытаемся по языку
@@ -3459,7 +3487,7 @@ async def get_subscription_for_user(user_id: int, request_headers: dict = None) 
             logger.debug(f"Извлеченный IP для пользователя {user_id}: {ip_address}")
 
             if ip_address and ip_address != "127.0.0.1":
-                country_code = get_country_by_ip(ip_address)
+                country_code = await get_country_by_ip_async(ip_address)
                 if country_code:
                     logger.info(f"🌍 Определена страна по IP {ip_address}: {country_code}")
                     ip_determined = True
