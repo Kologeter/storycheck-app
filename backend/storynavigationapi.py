@@ -42,6 +42,20 @@ async def test_storynavigation_availability() -> bool:
         return False
 
 
+_CIRCUIT_BREAKER_CAP = 1000
+
+
+def _prune_circuit_breaker(breaker: dict, now: float) -> None:
+    """Bound the per-user circuit-breaker dict (Phase 2): when it grows past the cap, drop the
+    entries that are no longer open (opened_until in the past), so it can't leak memory across
+    unbounded unique usernames. Currently-open breakers are kept.
+    """
+    if len(breaker) > _CIRCUIT_BREAKER_CAP:
+        stale = [k for k, v in breaker.items() if v.get("opened_until", 0) <= now]
+        for key in stale:
+            del breaker[key]
+
+
 async def get_user_last_stories(user_name, is_private, instagram_user_id):
     userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
     cookies = None
@@ -61,6 +75,7 @@ async def get_user_last_stories(user_name, is_private, instagram_user_id):
 
     # Проверяем circuit breaker
     current_time = time.time()
+    _prune_circuit_breaker(get_user_last_stories._circuit_breaker, current_time)
     if circuit_data["opened_until"] > current_time:
         time_remaining = circuit_data["opened_until"] - current_time
         logger.warning(
@@ -293,6 +308,7 @@ async def get_user_highlights(user_name, user_id):
 
     # Проверяем circuit breaker
     current_time = time.time()
+    _prune_circuit_breaker(get_user_highlights._circuit_breaker, current_time)
     if circuit_data["opened_until"] > current_time:
         time_remaining = circuit_data["opened_until"] - current_time
         logger.warning(
