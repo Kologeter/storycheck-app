@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/Kologeter/storycheck/actions/workflows/ci.yml/badge.svg)](https://github.com/Kologeter/storycheck/actions/workflows/ci.yml)
 [![Security](https://github.com/Kologeter/storycheck/actions/workflows/security.yml/badge.svg)](.github/workflows/security.yml)
+[![codecov](https://codecov.io/gh/Kologeter/storycheck/branch/main/graph/badge.svg)](https://codecov.io/gh/Kologeter/storycheck)
 [![Ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
