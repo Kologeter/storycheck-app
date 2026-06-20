@@ -9,7 +9,13 @@ from urllib.parse import urlencode
 import pytest
 from fastapi import HTTPException
 
-from app.api.deps import SimpleRateLimiter, require_admin, require_telegram_user
+from app.api.deps import (
+    SimpleRateLimiter,
+    enforce_user_id_match,
+    optional_telegram_user,
+    require_admin,
+    require_telegram_user,
+)
 from app.core.config import settings
 
 
@@ -55,3 +61,40 @@ def test_require_telegram_user_rejects_invalid():
     with pytest.raises(HTTPException) as exc:
         require_telegram_user("garbage")
     assert exc.value.status_code == 401
+
+
+def test_optional_telegram_user_none_when_absent():
+    # No initData header -> None (backward compatible: older clients keep working).
+    assert optional_telegram_user("") is None
+
+
+def test_optional_telegram_user_returns_id_for_valid_init_data():
+    init_data = _signed_init_data(settings().api_token, 777)
+    assert optional_telegram_user(init_data) == 777
+
+
+def test_optional_telegram_user_rejects_present_but_invalid():
+    # Present-but-invalid initData is a failed auth attempt -> 401 (not silently ignored).
+    with pytest.raises(HTTPException) as exc:
+        optional_telegram_user("garbage")
+    assert exc.value.status_code == 401
+
+
+def test_enforce_user_id_match_noop_without_trusted():
+    enforce_user_id_match(123, None)  # no initData -> no enforcement
+
+
+def test_enforce_user_id_match_allows_matching_ids():
+    enforce_user_id_match("555", 555)  # string vs int still matches
+
+
+def test_enforce_user_id_match_blocks_mismatch():
+    with pytest.raises(HTTPException) as exc:
+        enforce_user_id_match(999, 555)
+    assert exc.value.status_code == 403
+
+
+def test_enforce_user_id_match_rejects_unparseable_client_id():
+    with pytest.raises(HTTPException) as exc:
+        enforce_user_id_match("not-a-number", 555)
+    assert exc.value.status_code == 400

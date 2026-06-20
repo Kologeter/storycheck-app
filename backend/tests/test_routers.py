@@ -125,6 +125,31 @@ def test_telegram_webhook_rejects_untrusted_ip(client):
     assert resp.json() == {"ok": False}
 
 
+def test_subscription_status_blocks_idor_with_mismatched_init_data(client):
+    """IDOR hardening: valid initData for a different user blocks the request (403, before any DB)."""
+    import hashlib
+    import hmac
+    import json
+    import time
+    from urllib.parse import urlencode
+
+    from app.core.config import settings
+
+    token = settings().api_token
+    fields = {"auth_date": str(int(time.time())), "user": json.dumps({"id": 999})}
+    dcs = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+    secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    digest = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
+    init_data = urlencode({**fields, "hash": digest})
+
+    resp = client.post(
+        "/api/user/subscription-status",
+        json={"user_id": 555},  # client claims 555, but initData proves 999
+        headers={"X-Telegram-Init-Data": init_data},
+    )
+    assert resp.status_code == 403
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):

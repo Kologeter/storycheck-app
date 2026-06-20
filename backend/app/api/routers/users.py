@@ -2,9 +2,9 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Depends
 
-from app.api.deps import rate_limiter
+from app.api.deps import enforce_user_id_match, optional_telegram_user, rate_limiter
 from app.core.logging import logger
 from app.schemas.user import NotifyData
 from db_com import (
@@ -89,13 +89,18 @@ async def clear_searched(data: dict = Body(...)):
 
 
 @router.post("/api/user/subscription-status")
-async def get_user_subscription_status(data: dict = Body(...)):
+async def get_user_subscription_status(
+    data: dict = Body(...), trusted_uid: int | None = Depends(optional_telegram_user)
+):
     """
     Возвращает статус подписки пользователя
     """
     user_id = data.get("user_id")
     if user_id is None:
         return {"success": False, "error": "user_id is required"}
+
+    # IDOR-защита: если клиент прислал валидный initData, user_id обязан совпасть с проверенным.
+    enforce_user_id_match(user_id, trusted_uid)
 
     # Проверяем rate limiting (максимум 3 запроса в 10 секунд)
     if not rate_limiter.is_allowed(
