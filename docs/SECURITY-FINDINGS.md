@@ -12,6 +12,46 @@ runtime testing against the real providers).
 
 ---
 
+## ✅ Resolved in the engineering-hardening pass (PRs #2–#14)
+
+A follow-up hardening effort (clean architecture → correctness/concurrency → tests) closed the
+items below. Each landed behind CI with a regression test where testable; payment-flow changes
+were behaviour-preserving and verified against a real Postgres (`docker-compose.test.yml`).
+
+**Architecture (Phase 1):** `main.py` decomposed 3531 → ~430 lines into a layered `app/` package
+(core / schemas / db / bot / providers / repositories / services / api with 9 router modules); the
+aiogram Dispatcher and every route extracted; `pydantic-settings` config.
+
+**Correctness & concurrency (Phase 2):**
+
+| Finding (was open) | Sev | Fix |
+|---|---|---|
+| `is_payment_processed` check-then-insert (TOCTOU) | HIGH | Atomic `claim_payment` — new `processed_payments` table, `INSERT … ON CONFLICT DO NOTHING` + release-on-failure, in both Robokassa handlers (PR #13) |
+| TON & Telegram-Stars webhooks lack idempotency | MED | Same `claim_payment` on `transaction_id` / `telegram_payment_charge_id` (PR #14) |
+| Subscription/trial read-modify-write races | HIGH | Atomic `UPDATE … WHERE … RETURNING` for trial-decrement + notify-toggle (PR #8) |
+| `get_country_by_ip` blocking `urllib` in async | MED | `get_country_by_ip_async` via executor + per-IP cache (PR #7) |
+| `convert_price_to_stars` hardcoded FX | MED | Centralised rate table + warn-on-unknown-currency (PR #7) |
+| Stripe/TON `int(user_id)` unguarded | LOW | try/except → 400 (PR #9) |
+| Unbounded circuit-breaker dicts | LOW | Bounded pruning (PR #10) |
+| Full webhook payloads logged at info | LOW | Demoted to debug (PR #7) |
+| Session leaks / `parse_user_stories` / `/api/debug/headers` | — | Confirmed already closed |
+
+**Tests (Phase 3):** coverage gate + Codecov badge; backend service unit tests + real-DB
+concurrency/idempotency integration tests; frontend Jest/RTL now runs in CI.
+
+### Still open (need a decision / runtime conditions)
+
+- **IDOR** on `/api/user/subscription-status` & telegram-stars `/result`,`/status/{id}` — the
+  `require_telegram_user` (initData HMAC) dependency exists, but enabling it breaks the current
+  frontend (it doesn't send `initData` yet).
+- `reset_trial_notify_attempts()` never called — product decision (free trial after a sub expires?).
+- TON `boc` → `hash` mismatch — needs wiring + a test against a real wallet.
+- `SimpleRateLimiter` per-process / `init_db` transaction / `ProxyManager` locks — infra (Redis) or
+  lower-impact.
+- Frontend depth (App.jsx split, default-user-2992, `AbortController`) — Phase 5.
+
+---
+
 ## ✅ Fixed in this pass
 
 | Area | File | What was wrong | Fix |

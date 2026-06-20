@@ -37,11 +37,28 @@ test suite green.
   defaults** (the value the legacy code used when the env var was unset); the desired ops
   values live in `.env.example`. Collapsed three separate `Bot` instances into one; reconciled
   to a single SQLAlchemy engine.
+- **Completed the backend decomposition:** `main.py` went from **3531 → ~430 lines** — every
+  route now lives in `app/api/routers/*` (9 modules: diagnostics, admin, users, subscription,
+  stories, payments, payments-ws, telegram), every payment webhook + helper in
+  `app/services/payment_service.py` + `app/services/ton_service.py`, the aiogram `Dispatcher` in
+  `app/bot/dispatcher.py`. `main.py` defines zero `@app` routes. Repositories cover
+  user/subscription/payment; services cover subscription/story/notification/payment.
 
 ### Fixed
 
 - Real lint findings surfaced during ruff adoption: two bare `except:` clauses, an unreachable
   duplicate `except` block, and a dead shadowed import. Removed an orphaned `logger.py`.
+- **Concurrency & correctness (with regression tests):**
+  - **Payment idempotency TOCTOU** — `is_payment_processed` was check-then-act; added an atomic
+    `claim_payment` (new `processed_payments` table, `INSERT … ON CONFLICT DO NOTHING`) with
+    release-on-failure, wired into the Robokassa, TON and Telegram-Stars webhooks so a
+    concurrent/duplicate delivery credits a subscription only once (real-DB tests).
+  - **Read-modify-write races** — trial-attempt decrement and notify-toggle now use atomic
+    `UPDATE … WHERE … RETURNING` instead of SELECT-then-write (real-DB tests).
+  - **Blocking I/O off the event loop** — IP geolocation runs in an executor with a per-IP cache.
+  - Centralised FX table with warn-on-unknown-currency; guarded `int(user_id)` on untrusted
+    webhook payloads (→ 400); bounded the per-user circuit-breaker dicts; demoted full
+    webhook-payload logs to `debug`.
 
 ### Security
 
