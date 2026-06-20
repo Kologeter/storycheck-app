@@ -13,6 +13,7 @@ import {
   initTGAnalytics,
 } from './utils/tgAnalytics';
 import { BOT_URL, SITE_BASE } from './config';
+import { apiFetch } from './utils/api';
 
 // Компоненты
 import Home from './components/Home';
@@ -121,7 +122,7 @@ function App() {
         if (isFinlandUser) {
           logger.log('🇫🇮 Специальное предложение для финского IP');
           // Загружаем цены для финского пользователя
-          const finlandResponse = await fetch(`/api/subscription/price/user?t=${Date.now()}`, {
+          const finlandResponse = await apiFetch(`/api/subscription/price/user?t=${Date.now()}`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -156,7 +157,7 @@ function App() {
           }
         }
 
-        const response = await fetch(`/api/subscription/price/user?t=${Date.now()}`, {
+        const response = await apiFetch(`/api/subscription/price/user?t=${Date.now()}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
