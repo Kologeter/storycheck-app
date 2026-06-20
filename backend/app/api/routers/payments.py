@@ -291,7 +291,8 @@ async def telegram_stars_webhook(request: Request):
 
     try:
         update_json = await request.json()
-        logger.info(f"Получен Telegram Stars webhook: {update_json}")
+        # Full payload at debug only — it carries charge ids / payment details (Phase 2 hygiene).
+        logger.debug(f"Получен Telegram Stars webhook: {update_json}")
 
         # Обрабатываем pre_checkout_query
         if "pre_checkout_query" in update_json:
@@ -1390,7 +1391,7 @@ async def payment_webhook(request: Request):
         try:
             if "update_json" not in locals():
                 update_json = await request.json()
-            logger.info(f"Получен вебхук оплаты от Telegram: {update_json}")
+            logger.debug(f"Получен вебхук оплаты от Telegram: {update_json}")
         except Exception as e:
             logger.error(f"Ошибка парсинга JSON: {e}")
             return JSONResponse(status_code=400, content={"ok": False, "error": "Invalid JSON"})

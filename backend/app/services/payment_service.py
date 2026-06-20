@@ -236,7 +236,8 @@ async def handle_ton_webhook(request: Request):
         # Получаем JSON данные из запроса
         webhook_data = await request.json()
 
-        logger.info(f"Получен TON webhook: {webhook_data}")
+        # Full payload at debug only — it carries tx hash / amounts (Phase 2 hygiene).
+        logger.debug(f"Получен TON webhook: {webhook_data}")
 
         # Извлекаем данные из webhook
         transaction_hash = webhook_data.get("transaction_hash")
@@ -715,7 +716,7 @@ async def handle_telegram_stars_webhook(update_json: dict):
     Обрабатывает webhook от Telegram Stars.
     """
     try:
-        logger.info(f"Обработка Telegram Stars webhook: {update_json}")
+        logger.debug(f"Обработка Telegram Stars webhook: {update_json}")
 
         # Обрабатываем pre_checkout_query
         if "pre_checkout_query" in update_json:
