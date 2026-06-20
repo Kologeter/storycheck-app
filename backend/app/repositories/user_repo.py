@@ -5,11 +5,13 @@ open their own AsyncSession on the shared engine, exactly as before. db_com.py r
 """
 
 import re
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.geo import get_country_by_ip_async, get_country_by_language
 from app.core.logging import logger
 from app.db.models import User
 from app.db.session import engine
@@ -242,3 +244,93 @@ async def reset_trial_notify_attempts(user_id: int, value: int = 3):
             await session.commit()
             return user.trial_notify_attempts
         return 0
+
+
+# ── User lifecycle (moved from db_com.py, Phase 1 split) ──
+
+
+async def select_users():
+    async with AsyncSession(engine) as session:
+        query = select(User)
+        result = await session.execute(query)
+        users = result.scalars().all()
+        return users
+
+
+async def update_user_activity(user_id: int):
+    """
+    Обновляет время последней активности пользователя в API
+    """
+    try:
+        async with AsyncSession(engine) as session:
+            current_time = datetime.utcnow()
+            stmt = (
+                update(User).where(User.telegram_id == user_id).values(last_activity=current_time)
+            )
+            await session.execute(stmt)
+            await session.commit()
+            logger.debug(f"Обновлена активность пользователя {user_id}: {current_time}")
+            return True
+    except Exception as e:
+        logger.error(f"Ошибка при обновлении активности пользователя {user_id}: {e}")
+        return False
+
+
+async def save_user(
+    telegram_id: int,
+    username: str | None,
+    first_name: str | None,
+    last_name: str | None,
+    language_code: str | None,
+    ip_address: str | None = None,
+):
+    logger.info(f"Сохранение/обновление пользователя {telegram_id}")
+
+    # Определяем страну по IP адресу
+    country_code = None
+    if ip_address:
+        country_code = await get_country_by_ip_async(ip_address)
+        logger.debug(f"IP {ip_address} определен как страна: {country_code}")
+
+    # Если не удалось определить страну по IP, пытаемся по языку
+    if not country_code and language_code:
+        country_code = get_country_by_language(language_code)
+        logger.debug(f"Fallback: определена страна {country_code} по языку {language_code}")
+
+    async with AsyncSession(engine) as session:
+        result = await session.execute(select(User).filter_by(telegram_id=telegram_id))
+        existing_user = result.scalar_one_or_none()
+        if not existing_user:
+            logger.debug(f"Создание нового пользователя {telegram_id}")
+            new_user = User(
+                telegram_id=telegram_id,
+                username=username or "",
+                searched_username="",
+                first_name=first_name or "",
+                last_name=last_name or "",
+                language_code=language_code or "",
+                ip_address=ip_address,
+                country_code=country_code,
+                trial_notify_attempts=3,
+            )
+            session.add(new_user)
+        else:
+            logger.debug(f"Обновление существующего пользователя {telegram_id}")
+            existing_user.username = username or ""
+            existing_user.first_name = first_name or ""
+            existing_user.last_name = last_name or ""
+            existing_user.language_code = language_code or ""
+
+            # Обновляем IP и страну только если предоставлен новый IP или если страна не была определена ранее
+            if ip_address:
+                existing_user.ip_address = ip_address
+                # Не затираем уже определённую страну значением None при сбое гео-API
+                if country_code:
+                    existing_user.country_code = country_code
+            elif not existing_user.country_code and country_code:
+                # Если страна не была определена ранее, но теперь определилась по языку
+                existing_user.country_code = country_code
+
+            session.add(existing_user)
+        await session.commit()
+        logger.info(f"Пользователь {telegram_id} успешно сохранен")
