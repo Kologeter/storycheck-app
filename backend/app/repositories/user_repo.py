@@ -86,17 +86,21 @@ async def get_user_notify(user_id: int):
 
 
 async def change_notify(user_id: int):
-    async with AsyncSession(engine) as session:
-        result = await session.execute(select(User).where(User.telegram_id == user_id))
-        user = result.scalar_one_or_none()
-        if user is None:
-            return False
+    """Атомарно инвертирует флаг notify (UPDATE ... SET notify = NOT notify ... RETURNING).
 
-        new_notify = not user.notify
-        # SQLAlchemy ORM attribute assignment — mypy mistypes the Column descriptor as the target.
-        user.notify = new_notify  # type: ignore[assignment]
+    Без read-modify-write гонки: два параллельных переключения не «теряют» инверсию.
+    Возвращает True, если пользователь найден (строка обновлена), иначе False.
+    """
+    async with AsyncSession(engine) as session:
+        result = await session.execute(
+            update(User)
+            .where(User.telegram_id == user_id)
+            .values(notify=~User.notify)
+            .returning(User.notify)
+        )
+        row = result.first()
         await session.commit()
-        return True
+        return row is not None
 
 
 async def set_block_status_user(user_id: int):

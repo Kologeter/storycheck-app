@@ -2525,25 +2525,35 @@ async def get_trial_notify_attempts(user_id: int) -> int:
 
 async def decrement_trial_notify_attempts(user_id: int) -> dict:
     """
-    Уменьшает количество пробных попыток уведомлений на 1
-    Возвращает словарь с информацией о результате
+    Атомарно уменьшает количество пробных попыток уведомлений на 1 (если их > 0).
+
+    Использует `UPDATE ... WHERE trial_notify_attempts > 0 ... RETURNING` — декремент считается
+    в БД, без read-modify-write гонки (две параллельные рассылки больше не «теряют» декремент).
     """
     async with AsyncSession(engine) as session:
-        user = await select_user(user_id, session)
-        if user is not None and user.trial_notify_attempts and user.trial_notify_attempts > 0:
-            old_attempts = user.trial_notify_attempts
-            user.trial_notify_attempts -= 1
-            await session.commit()
+        result = await session.execute(
+            update(User)
+            .where(User.telegram_id == user_id, User.trial_notify_attempts > 0)
+            .values(trial_notify_attempts=User.trial_notify_attempts - 1)
+            .returning(User.trial_notify_attempts, User.language_code)
+        )
+        row = result.first()
+        await session.commit()
 
+        if row is not None:
+            remaining, language_code = row
             return {
-                "remaining_attempts": user.trial_notify_attempts,
-                "just_expired": user.trial_notify_attempts == 0,
-                "user_language": user.language_code or "en",
+                "remaining_attempts": remaining,
+                "just_expired": remaining == 0,
+                "user_language": language_code or "en",
             }
+
+        # Декремента не было (попыток уже 0 или пользователь не найден) — берём язык для сообщения.
+        user = await select_user(user_id, session)
         return {
             "remaining_attempts": 0,
             "just_expired": False,
-            "user_language": user.language_code or "en" if user else "en",
+            "user_language": (user.language_code or "en") if user else "en",
         }
 
 
