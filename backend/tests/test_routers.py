@@ -107,9 +107,13 @@ def test_ton_routes_validate_body(client):
     assert client.post("/api/ton-transaction-status", json={}).status_code == 422
 
 
-def test_stars_result_requires_params(client):
-    """payments router mounted: the stars result route requires payment_id or user_id (400)."""
-    assert client.get("/api/payment/telegram-stars/result").status_code == 400
+def test_stars_result_requires_auth(client):
+    """payments router mounted: the stars result route is fail-closed (401 without Telegram initData).
+
+    H2 hardening — without verified initData the client-supplied user_id path is unreachable, so a
+    payment record can no longer be enumerated unauthenticated.
+    """
+    assert client.get("/api/payment/telegram-stars/result").status_code == 401
 
 
 def test_payment_webhook_dispatcher_rejects_bad_ip(client):

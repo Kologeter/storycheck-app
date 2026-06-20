@@ -54,3 +54,23 @@ async def test_country_by_ip_async_short_circuits_empty_ip():
         result = await db_com.get_country_by_ip_async("")
     assert result is None
     sync_lookup.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_country_by_ip_async_evicts_oldest_at_capacity():
+    """At capacity the cache evicts the single oldest entry (FIFO), not the whole cache."""
+    db_com._country_by_ip_cache.clear()
+    with (
+        patch.object(db_com, "_COUNTRY_CACHE_MAX", 3),
+        patch("db_com.get_country_by_ip", return_value="US"),
+    ):
+        for octet in range(3):  # fill to capacity: 0.0.0.0, 0.0.0.1, 0.0.0.2
+            await db_com.get_country_by_ip_async(f"0.0.0.{octet}")
+        assert len(db_com._country_by_ip_cache) == 3
+        await db_com.get_country_by_ip_async("0.0.0.9")  # overflow → evict oldest
+
+    # Oldest ("0.0.0.0") evicted; newest kept; size stays bounded (no full clear).
+    assert len(db_com._country_by_ip_cache) == 3
+    assert "0.0.0.0" not in db_com._country_by_ip_cache
+    assert "0.0.0.9" in db_com._country_by_ip_cache
+    assert "0.0.0.2" in db_com._country_by_ip_cache

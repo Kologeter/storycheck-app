@@ -226,8 +226,10 @@ async def get_country_by_ip_async(ip_address: str) -> str | None:
     loop = asyncio.get_running_loop()
     country_code = await loop.run_in_executor(None, get_country_by_ip, ip_address)
     if country_code:
+        # Evict the single oldest entry at capacity (FIFO) instead of clearing the whole cache —
+        # a full clear caused a thundering herd of geolocation lookups every _COUNTRY_CACHE_MAX-th IP.
         if len(_country_by_ip_cache) >= _COUNTRY_CACHE_MAX:
-            _country_by_ip_cache.clear()
+            del _country_by_ip_cache[next(iter(_country_by_ip_cache))]
         _country_by_ip_cache[ip_address] = country_code
     return country_code
 
@@ -2552,7 +2554,8 @@ async def decrement_trial_notify_attempts(user_id: int) -> dict:
             }
 
         # Декремента не было (попыток уже 0 или пользователь не найден) — берём язык для сообщения.
-        user = await select_user(user_id, session)
+        # Свежая сессия: не переиспользуем закоммиченную (избегаем чтения в окне после commit).
+        user = await select_user(user_id)
         return {
             "remaining_attempts": 0,
             "just_expired": False,

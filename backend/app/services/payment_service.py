@@ -235,6 +235,7 @@ async def handle_ton_webhook(request: Request):
     Обрабатывает webhook от TON Connect
     """
     claim_key = None  # bound here so the except can release the claim if activation fails
+    granted = False  # True once the subscription grant is committed — never release the claim after
     try:
         # Получаем JSON данные из запроса
         webhook_data = await request.json()
@@ -304,6 +305,7 @@ async def handle_ton_webhook(request: Request):
                     days=settings().probation_period_days
                 )
                 await update_user_subscription(user_id, subscription_end_date)
+                granted = True  # grant committed — a later failure must NOT release the claim
                 logger.info(
                     f"Для пользователя {user_id} активирована подписка до {subscription_end_date} (TON)."
                 )
@@ -391,8 +393,10 @@ async def handle_ton_webhook(request: Request):
 
     except Exception as e:
         logger.error(f"Ошибка при обработке TON webhook: {e}", exc_info=True)
-        # Снимаем claim, чтобы повторная доставка могла попробовать снова (если успели застолбить).
-        await release_payment_claim(claim_key)
+        # Release the claim only if the grant was NOT committed — otherwise a retry would re-run a
+        # partially-completed grant. If granted, keep the claim so the retry is a no-op.
+        if not granted:
+            await release_payment_claim(claim_key)
         return JSONResponse(status_code=500, content={"error": "Internal server error"})
 
 
@@ -401,6 +405,7 @@ async def handle_robokassa_webhook(request: Request):
     Обрабатывает webhook от Robokassa (form-data)
     """
     invid = None  # bound here so the except can release the claim if activation fails
+    granted = False  # True once the subscription grant is committed — never release the claim after
     try:
         form_data = await request.form()
 
@@ -452,6 +457,7 @@ async def handle_robokassa_webhook(request: Request):
                         days=settings().probation_period_days
                     )
                     await update_user_subscription(user_id, subscription_end_date)
+                    granted = True  # grant committed — a later failure must NOT release the claim
                     logger.info(
                         f"Для пользователя {user_id} активирована пробная подписка до {subscription_end_date}."
                     )
@@ -529,8 +535,9 @@ async def handle_robokassa_webhook(request: Request):
 
     except Exception as e:
         logger.error(f"Ошибка при обработке вебхука Robokassa: {e}", exc_info=True)
-        # Снимаем claim, чтобы повторная доставка могла попробовать снова (если успели застолбить).
-        await release_payment_claim(invid)
+        # Release the claim only if the grant was NOT committed (else a retry re-runs a partial grant).
+        if not granted:
+            await release_payment_claim(invid)
         return PlainTextResponse("error", status_code=500)
 
 
@@ -833,6 +840,7 @@ async def handle_telegram_stars_webhook(update_json: dict):
                 f"Успешный Telegram Stars платеж: user_id={user_id}, amount={total_amount} {currency}"
             )
 
+            granted = False  # True once activation is committed — never release the claim after
             try:
                 # Парсим payload
                 payload_data = json.loads(invoice_payload)
@@ -857,13 +865,15 @@ async def handle_telegram_stars_webhook(update_json: dict):
 
                 # Активируем подписку
                 await activate_subscription_for_stars_payment(user_id, original_price or 0)
+                granted = True  # activation committed — a later failure must NOT release the claim
 
                 logger.info(f"Подписка активирована для пользователя {user_id} (Telegram Stars)")
 
             except Exception as e:
                 logger.error(f"Ошибка обработки successful_payment: {e}")
-                # Снимаем claim, чтобы повторная доставка могла попробовать снова.
-                await release_payment_claim(telegram_charge_id)
+                # Release the claim only if activation was NOT committed (else a retry re-runs it).
+                if not granted:
+                    await release_payment_claim(telegram_charge_id)
 
         return JSONResponse(content={"ok": True})
 
