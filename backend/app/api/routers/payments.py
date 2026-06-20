@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import ValidationError
 
-from app.api.deps import enforce_user_id_match, optional_telegram_user, require_admin
+from app.api.deps import enforce_user_id_match, require_admin, require_telegram_user
 from app.bot.instance import get_bot
 from app.core.config import settings
 from app.core.logging import logger
@@ -113,7 +113,7 @@ async def create_invoice(request_data: InvoiceRequest):
 
 @router.get("/api/payment/telegram-stars/status/{payment_id}")
 async def get_telegram_stars_payment_status(
-    payment_id: str, trusted_uid: int | None = Depends(optional_telegram_user)
+    payment_id: str, trusted_uid: int = Depends(require_telegram_user)
 ):
     """
     Возвращает статус Telegram Stars платежа.
@@ -384,6 +384,7 @@ async def telegram_stars_webhook(request: Request):
                 f"Успешный Telegram Stars платеж: user_id={user_id}, amount={total_amount} {currency}"
             )
 
+            granted = False  # True once activation is committed — never release the claim after
             try:
                 # Парсим payload - поддерживаем как новый сокращенный, так и старый полный формат
                 payment_id = None
@@ -436,13 +437,15 @@ async def telegram_stars_webhook(request: Request):
 
                 # Активируем подписку
                 await activate_subscription_for_stars_payment(user_id, original_price or 0)
+                granted = True  # activation committed — a later failure must NOT release the claim
 
                 logger.info(f"Подписка активирована для пользователя {user_id} (Telegram Stars)")
 
             except Exception as e:
                 logger.error(f"Ошибка обработки successful_payment: {e}")
-                # Снимаем claim, чтобы повторная доставка могла попробовать снова.
-                await release_payment_claim(telegram_charge_id)
+                # Release the claim only if activation was NOT committed (else a retry re-runs it).
+                if not granted:
+                    await release_payment_claim(telegram_charge_id)
 
         return JSONResponse(content={"ok": True})
 
@@ -552,6 +555,7 @@ async def robokassa_webhook(request: Request):
         return PlainTextResponse("bad request", status_code=400)
 
     invid = None  # bound here so the except can release the claim if activation fails
+    granted = False  # True once the subscription grant is committed — never release the claim after
     try:
         form_data = await request.form()
 
@@ -614,6 +618,7 @@ async def robokassa_webhook(request: Request):
                         days=settings().probation_period_days
                     )
                     await update_user_subscription(user_id, subscription_end_date)
+                    granted = True  # grant committed — a later failure must NOT release the claim
                     logger.info(
                         f"Для пользователя {user_id} активирована пробная подписка до {subscription_end_date}."
                     )
@@ -691,8 +696,9 @@ async def robokassa_webhook(request: Request):
 
     except Exception as e:
         logger.error(f"Ошибка при обработке вебхука Robokassa: {e}", exc_info=True)
-        # Снимаем claim, чтобы повторная доставка могла попробовать снова (если успели застолбить).
-        await release_payment_claim(invid)
+        # Release the claim only if the grant was NOT committed (else a retry re-runs a partial grant).
+        if not granted:
+            await release_payment_claim(invid)
         return PlainTextResponse("error", status_code=500)
 
 
@@ -1112,7 +1118,7 @@ async def check_ton_transaction_status(request: Request):
 async def telegram_stars_payment_result(
     payment_id: str | None = None,
     user_id: int | None = None,
-    trusted_uid: int | None = Depends(optional_telegram_user),
+    trusted_uid: int = Depends(require_telegram_user),
 ):
     """
     Возвращает результат платежа Telegram Stars для отображения на фронтенде.
@@ -1220,7 +1226,7 @@ async def telegram_stars_payment_result(
 
 @router.post("/api/payment/telegram-stars/result")
 async def telegram_stars_payment_result_post(
-    request: Request, trusted_uid: int | None = Depends(optional_telegram_user)
+    request: Request, trusted_uid: int = Depends(require_telegram_user)
 ):
     """
     POST версия endpoint для результата платежа Telegram Stars.

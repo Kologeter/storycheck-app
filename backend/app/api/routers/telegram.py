@@ -13,9 +13,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.bot.instance import get_bot
+from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.logging import logger
-from celery_config import celery_app
 
 router = APIRouter(tags=["telegram"])
 

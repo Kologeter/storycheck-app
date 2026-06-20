@@ -38,7 +38,7 @@ test suite green.
   values live in `.env.example`. Collapsed three separate `Bot` instances into one; reconciled
   to a single SQLAlchemy engine.
 - **Completed the backend decomposition:** `main.py` went from **3531 → ~430 lines** — every
-  route now lives in `app/api/routers/*` (9 modules: diagnostics, admin, users, subscription,
+  route now lives in `app/api/routers/*` (8 modules: diagnostics, admin, users, subscription,
   stories, payments, payments-ws, telegram), every payment webhook + helper in
   `app/services/payment_service.py` + `app/services/ton_service.py`, the aiogram `Dispatcher` in
   `app/bot/dispatcher.py`. `main.py` defines zero `@app` routes. Repositories cover
@@ -53,8 +53,10 @@ test suite green.
     `claim_payment` (new `processed_payments` table, `INSERT … ON CONFLICT DO NOTHING`) with
     release-on-failure, wired into the Robokassa, TON and Telegram-Stars webhooks so a
     concurrent/duplicate delivery credits a subscription only once (real-DB tests).
-  - **Read-modify-write races** — trial-attempt decrement and notify-toggle now use atomic
-    `UPDATE … WHERE … RETURNING` instead of SELECT-then-write (real-DB tests).
+  - **Read-modify-write races** — the notify-toggle uses an atomic `UPDATE … WHERE … RETURNING`
+    in production; an atomic trial-attempt decrement (`decrement_trial_notify_attempts`,
+    `UPDATE … WHERE trial_notify_attempts > 0 … RETURNING`) is implemented and covered by real-DB
+    concurrency tests (the production notification path still uses the session-scoped ORM decrement).
   - **Blocking I/O off the event loop** — IP geolocation runs in an executor with a per-IP cache.
   - Centralised FX table with warn-on-unknown-currency; guarded `int(user_id)` on untrusted
     webhook payloads (→ 400); bounded the per-user circuit-breaker dicts; demoted full
