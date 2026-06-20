@@ -53,13 +53,16 @@ jobs:
         run: mypy .
 
       - name: Unit tests with coverage
-        run: pytest -q --cov=. --cov-report=term-missing
+        # Independent unit-only gate so a regression is caught even if the integration DB setup
+        # below fails. Writes coverage.xml too (the integration step appends to it for Codecov).
+        run: pytest -q --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=25
 
       - name: Integration tests with coverage (real Postgres)
         # init_db creates the tables (incl. processed_payments) + seeds subscriptions, then the
         # *_integration.py suite runs against the service Postgres (NullPool under TESTING keeps
         # the multi-event-loop tests reliable). Coverage is appended to the unit run; the gate is
-        # applied on the combined total here.
+        # applied on the combined total here. `set -e` makes init_db failures fail the job loudly
+        # instead of silently skipping the gate.
         env:
           TESTING: '1'
           HOST: localhost
@@ -72,6 +75,7 @@ jobs:
           SITE_URL: 'https://test.example.com'
           STARS_PRICE: '100'
         run: |
+          set -e
           python -c "import asyncio; from db_com import init_db; asyncio.run(init_db())"
           pytest tests/*_integration.py -m integration \
             --cov=. --cov-append --cov-report=xml --cov-report=term-missing --cov-fail-under=28
