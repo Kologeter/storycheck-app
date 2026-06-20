@@ -63,3 +63,17 @@ async def test_decrement_trial_attempts_floors_at_zero():
         assert await _attempts() == 0
     finally:
         await _cleanup()
+
+
+@pytest.mark.asyncio
+async def test_change_notify_is_atomic_under_concurrency():
+    """An even number of concurrent notify toggles returns the flag to its starting value."""
+    await _reset_user(3)  # the helper creates the user with notify=False
+    try:
+        await asyncio.gather(*[db_com.change_notify(_TID) for _ in range(4)])
+        async with AsyncSession(db_com.engine) as s:
+            user = (await s.execute(select(User).where(User.telegram_id == _TID))).scalars().first()
+        # 4 atomic NOT-toggles from False -> False; the old read-modify-write would lose toggles.
+        assert user.notify is False
+    finally:
+        await _cleanup()
