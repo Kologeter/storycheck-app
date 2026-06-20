@@ -9,14 +9,15 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from main import (
+# Import from the canonical locations (Phase 1) rather than the legacy main facade.
+from app.api.deps import require_admin
+from app.schemas.payment import (
     CreateStripePayment,
     TelegramStarsInvoiceResponse,
     TonPaymentNotification,
     TonTransactionStatusRequest,
-    require_admin,
-    verify_ton_transaction,
 )
+from app.services.ton_service import verify_ton_transaction
 
 # ── Pydantic request/response models ─────────────────────────────────────────
 

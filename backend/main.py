@@ -180,18 +180,8 @@ hello_inline_keyboard = InlineKeyboardMarkup(
 # ИСПРАВЛЕНО: Celery app теперь импортируется из celery_config.py
 
 
-# Payment schemas moved to app/schemas/payment.py (Phase 1, Slice 4c); imported here because
-# the payment routes (still inline below) use them.
-from app.schemas.payment import (  # noqa: F401
-    CreateRobokassaPayment,
-    CreateStripePayment,
-    CreateTelegramStarsInvoice,
-    CreateTonPayment,
-    TelegramStarsInvoiceResponse,
-    TonPaymentNotification,
-    TonTransactionStatusRequest,
-    TonTransactionStatusResponse,
-)
+# Payment schemas live in app/schemas/payment.py and are used by the payments router
+# (Slices 4c, A–E) — no longer imported here.
 
 # LanguageRequest / UserPriceRequest now live in app/schemas/user.py and are used by the
 # subscription router (Phase 1, Slice 11) — no longer imported here.
@@ -436,14 +426,8 @@ async def webhook(request: Request):  # request уже используется 
 # POST /api/payment/telegram-stars/result moved to app/api/routers/payments.py (Slice 11).
 
 
-# activate_subscription_for_stars_payment moved to app/services/payment_service.py (Phase 1);
-# imported below for the payment-webhook routes still inline in this module.
-from app.services.payment_service import (  # noqa: F401, E402
-    activate_subscription_for_stars_payment,
-    activate_subscription_for_ton_payment,
-    handle_ton_webhook,
-    notify_admins_ton_payment_failed,
-)
+# All payment routes/handlers now live in app/api/routers/payments.py + app/services/
+# payment_service.py (Slices A–E) — nothing payment-related is imported into main anymore.
 
 
 # /api/ton-payment and /api/ton-transaction-status moved to app/api/routers/payments.py (Slice C4).
