@@ -11,11 +11,12 @@ on the shared engine, unchanged. db_com.py re-exports them.
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
-from app.db.models import Payment, TelegramStarsPayment
+from app.db.models import Payment, ProcessedPayment, TelegramStarsPayment
 from app.db.session import engine
 
 
@@ -523,3 +524,188 @@ async def delete_telegram_stars_payment(payment_id: str) -> bool:
             logger.error(f"Ошибка удаления Telegram Stars платежа {payment_id}: {e}")
             await session.rollback()
             return False
+
+
+# ── Generic Payment persistence + webhook idempotency (moved from db_com.py, Phase 1 split) ──
+
+
+async def save_payment(
+    user_id: int,
+    out_sum: str,
+    inv_id: str,
+    fee: str,
+    email: str,
+    payment_method: str,
+    inc_curr_label: str,
+    signature_value: str,
+    status: str,
+    raw_data: dict,
+):
+    logger.info(f"Сохранение информации об оплате для InvId={inv_id}")
+    async with AsyncSession(engine) as session:
+        payment = Payment(
+            user_id=user_id,
+            out_sum=out_sum,
+            inv_id=inv_id,
+            fee=fee,
+            email=email,
+            payment_method=payment_method,
+            inc_curr_label=inc_curr_label,
+            signature_value=signature_value,
+            status=status,
+            raw_data=raw_data,
+        )
+        session.add(payment)
+        await session.flush()  # Flush to get the ID before commit
+        payment_id = payment.id  # Get the ID while still in session context
+        await session.commit()
+        return payment_id
+
+
+async def is_payment_processed(inv_id: str) -> bool:
+    """True, если по этому inv_id уже есть успешный платёж (идемпотентность вебхуков)."""
+    if not inv_id:
+        return False
+    async with AsyncSession(engine) as session:
+        try:
+            result = await session.execute(
+                select(Payment).where(Payment.inv_id == str(inv_id), Payment.status == "success")
+            )
+            return result.scalars().first() is not None
+        except Exception as e:
+            logger.error(f"Ошибка проверки идемпотентности платежа {inv_id}: {e}")
+            return False
+
+
+async def claim_payment(inv_id: str) -> bool:
+    """Атомарно «застолбить» inv_id для обработки (идемпотентность вебхуков, anti-TOCTOU).
+
+    Возвращает True, если ЭТОТ вызов выиграл claim (первым вставил строку), и False, если inv_id
+    уже застолблён (конкурентный/повторный вебхук). PRIMARY KEY на processed_payments.inv_id +
+    `INSERT ... ON CONFLICT DO NOTHING` делают это безгоночным — закрывают check-then-act окно
+    is_payment_processed, из-за которого два одновременных одинаковых вебхука могли зачислить дважды.
+    """
+    if not inv_id:
+        return False
+    async with AsyncSession(engine) as session:
+        stmt = (
+            pg_insert(ProcessedPayment)
+            .values(inv_id=str(inv_id))
+            .on_conflict_do_nothing(index_elements=["inv_id"])
+        )
+        result = await session.execute(stmt)
+        await session.commit()
+        return result.rowcount == 1
+
+
+async def release_payment_claim(inv_id: str) -> None:
+    """Снять claim, чтобы повторная доставка могла попробовать снова.
+
+    Вызывается, если активация упала ПОСЛЕ успешного claim — иначе платёж остался бы помеченным
+    обработанным, но без выданной подписки.
+    """
+    if not inv_id:
+        return
+    async with AsyncSession(engine) as session:
+        await session.execute(
+            delete(ProcessedPayment).where(ProcessedPayment.inv_id == str(inv_id))
+        )
+        await session.commit()
+
+
+async def get_pending_ton_transactions(limit: int = 100):
+    """Получает все ожидающие подтверждения TON транзакции из таблицы payments."""
+    try:
+        async with AsyncSession(engine) as session:
+            stmt = (
+                select(Payment)
+                .where(Payment.payment_method == "ton", Payment.status == "pending")
+                .order_by(Payment.created_at.asc())
+                .limit(limit)
+            )
+
+            result = await session.execute(stmt)
+            payments = result.scalars().all()
+
+            pending_transactions = []
+            for payment in payments:
+                pending_transactions.append(
+                    {
+                        "id": payment.id,
+                        "payment_id": payment.raw_data.get("payment_id")
+                        if payment.raw_data
+                        else payment.inv_id,
+                        "user_id": payment.user_id,
+                        "transaction_hash": payment.signature_value,
+                        "wallet_address": payment.raw_data.get("wallet_address")
+                        if payment.raw_data
+                        else None,
+                        "amount_ton": payment.raw_data.get("amount_ton")
+                        if payment.raw_data
+                        else 0.0,
+                        "amount_usd": payment.raw_data.get("amount_usd")
+                        if payment.raw_data
+                        else 0.0,
+                        "status": payment.status,
+                        "boc_data": payment.raw_data.get("boc_data") if payment.raw_data else None,
+                        "timestamp": payment.raw_data.get("timestamp")
+                        if payment.raw_data
+                        else None,
+                        "created_at": payment.created_at,
+                        "fee": payment.fee,
+                    }
+                )
+
+            return pending_transactions
+
+    except Exception as e:
+        logger.error(f"Ошибка при получении ожидающих TON транзакций: {e}")
+        return []
+
+
+async def get_pending_telegram_stars_payments(limit: int = 100):
+    """Получает все ожидающие подтверждения Telegram Stars платежи из таблицы payments."""
+    try:
+        async with AsyncSession(engine) as session:
+            stmt = (
+                select(Payment)
+                .where(Payment.payment_method == "telegram_stars", Payment.status == "pending")
+                .order_by(Payment.created_at.asc())
+                .limit(limit)
+            )
+
+            result = await session.execute(stmt)
+            payments = result.scalars().all()
+
+            pending_payments = []
+            for payment in payments:
+                pending_payments.append(
+                    {
+                        "id": payment.id,
+                        "payment_id": payment.inv_id,
+                        "user_id": payment.user_id,
+                        "stars_amount": payment.raw_data.get("stars_amount")
+                        if payment.raw_data
+                        else 0,
+                        "original_price": payment.raw_data.get("original_price")
+                        if payment.raw_data
+                        else 0.0,
+                        "original_currency": payment.raw_data.get("original_currency")
+                        if payment.raw_data
+                        else "USD",
+                        "status": payment.status,
+                        "telegram_charge_id": payment.raw_data.get("telegram_charge_id")
+                        if payment.raw_data
+                        else None,
+                        "invoice_payload": payment.raw_data.get("invoice_payload")
+                        if payment.raw_data
+                        else None,
+                        "created_at": payment.created_at,
+                    }
+                )
+
+            return pending_payments
+
+    except Exception as e:
+        logger.error(f"Ошибка при получении ожидающих Telegram Stars платежей: {e}")
+        return []
