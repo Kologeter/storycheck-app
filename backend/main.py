@@ -1,5 +1,4 @@
 # from aiogram.fsm.context import FSMContext # Если не используется в main.py напрямую, можно убрать
-import ipaddress
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -17,9 +16,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from dotenv import load_dotenv
 from fastapi import (
     FastAPI,
-    Request,
 )
-from fastapi.responses import JSONResponse
 
 # from aiogram.filters import Command # Если не используется в main.py напрямую
 from starlette.middleware.cors import CORSMiddleware
@@ -34,9 +31,9 @@ from app.api.deps import (  # noqa: F401
     require_telegram_user,
 )
 
-# Импортируем router из нового файла bot_handlers.py
-# ИСПРАВЛЕНО: Импорт Celery из отдельного файла для избежания циклических импортов
-from celery_config import celery_app
+# celery_app is no longer used directly in main (the /api/webhook route moved to the telegram
+# router), but stays re-exported so `from main import celery_app` (conftest) keeps resolving.
+from celery_config import celery_app  # noqa: F401
 from constants import SITE_URL
 from db_com import (
     init_db,
@@ -212,20 +209,22 @@ async def on_startup(app: FastAPI):
 
 
 app = FastAPI(lifespan=on_startup)
+# Expose the web-process Dispatcher to routes (the /api/webhook router reads app.state.dp).
+app.state.dp = dp
 
 # Observability: default HTTP metrics + /metrics endpoint (Phase 4).
 from app.core.metrics import setup_metrics
 
 setup_metrics(app)
 
-# Extracted routers (Phase 1, Slice 11). Routes migrate group by group; the rest stay inline
-# in this module until moved.
+# Extracted routers (Phase 1). Every API route now lives in app/api/routers/*.
 from app.api.routers.admin import router as admin_router
 from app.api.routers.diagnostics import router as diagnostics_router
 from app.api.routers.payments import router as payments_router
 from app.api.routers.payments_ws import router as payments_ws_router
 from app.api.routers.stories import router as stories_router
 from app.api.routers.subscription import router as subscription_router
+from app.api.routers.telegram import router as telegram_router
 from app.api.routers.users import router as users_router
 
 app.include_router(diagnostics_router)
@@ -235,6 +234,7 @@ app.include_router(subscription_router)
 app.include_router(stories_router)
 app.include_router(payments_router)
 app.include_router(payments_ws_router)
+app.include_router(telegram_router)
 
 # require_admin moved to app/api/deps.py (Phase 1), imported above.
 
@@ -282,53 +282,8 @@ app.add_middleware(
 # /api/detail moved to app/api/routers/stories.py (Phase 1, Slice 11).
 
 
-@app.post("/api/webhook")
-async def webhook(request: Request):  # request уже используется как имя аргумента
-    client_ip = request.headers.get("X-Forwarded-For", request.client.host)
-    try:
-        client_ip_obj = ipaddress.ip_address(client_ip)
-        if not any(
-            client_ip_obj in ipaddress.ip_network(ip_net, strict=False) for ip_net in WHITE_LIST_IPS
-        ):
-            logger.warning(f"Ненадёжный IP {client_ip_obj} не в белом списке {WHITE_LIST_IPS}")
-            return JSONResponse(status_code=403, content={"ok": False})
-    except ValueError:
-        logger.warning(f"Некорректный IP адрес: {client_ip}")
-        return JSONResponse(status_code=400, content={"ok": False})
-
-    update_json = await request.json()
-
-    # ИСПРАВЛЕНО: Проверяем доступность Celery, если недоступен - обрабатываем напрямую
-    try:
-        # Пытаемся отправить в Celery
-        celery_app.send_task("tasks.process_update", args=[update_json])
-        logger.debug("Update sent to Celery worker")
-    except Exception as celery_error:
-        logger.warning(f"Celery недоступен ({celery_error}), обрабатываем webhook напрямую")
-
-        # Fallback: Обрабатываем обновление напрямую без Celery
-        try:
-            from aiogram.types import Update
-
-            update = Update.model_validate(update_json, context={"bot": bot})
-
-            # Создаем background task для обработки без блокировки ответа
-            import asyncio
-
-            async def process_update_direct():
-                try:
-                    await dp.feed_update(bot, update)
-                    logger.info("Webhook обработан напрямую (без Celery)")
-                except Exception as e:
-                    logger.error(f"Ошибка при прямой обработке webhook: {e}")
-
-            # Запускаем обработку в фоне
-            asyncio.create_task(process_update_direct())
-
-        except Exception as direct_error:
-            logger.error(f"Ошибка при прямой обработке webhook: {direct_error}")
-
-    return JSONResponse(content={"ok": True})  # Немедленный ответ Telegram
+# /api/webhook moved to app/api/routers/telegram.py (Phase 1); it reads the web Dispatcher
+# via request.app.state.dp (set below) to avoid an import cycle on main.
 
 
 # Удален endpoint /api/task/{task_id} - больше не нужен для пользовательских запросов
