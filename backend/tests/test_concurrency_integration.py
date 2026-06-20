@@ -77,3 +77,39 @@ async def test_change_notify_is_atomic_under_concurrency():
         assert user.notify is False
     finally:
         await _cleanup()
+
+
+async def _ensure_processed_payments_table() -> None:
+    # The table is new (Phase 2); create_all is additive, so this is safe on the shared test DB.
+    from app.db.base import Base
+
+    async with db_com.engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+
+@pytest.mark.asyncio
+async def test_claim_payment_is_atomic_under_concurrency():
+    """Five concurrent claims of the same inv_id: exactly one wins (anti-TOCTOU)."""
+    await _ensure_processed_payments_table()
+    inv = "test_inv_concurrency_001"
+    await db_com.release_payment_claim(inv)
+    try:
+        results = await asyncio.gather(*[db_com.claim_payment(inv) for _ in range(5)])
+        assert sum(1 for won in results if won) == 1
+    finally:
+        await db_com.release_payment_claim(inv)
+
+
+@pytest.mark.asyncio
+async def test_release_payment_claim_allows_reclaim():
+    """A released claim can be re-claimed (so a retry after activation failure can re-attempt)."""
+    await _ensure_processed_payments_table()
+    inv = "test_inv_release_001"
+    await db_com.release_payment_claim(inv)
+    try:
+        assert await db_com.claim_payment(inv) is True
+        assert await db_com.claim_payment(inv) is False  # already claimed
+        await db_com.release_payment_claim(inv)
+        assert await db_com.claim_payment(inv) is True  # re-claimable after release
+    finally:
+        await db_com.release_payment_claim(inv)

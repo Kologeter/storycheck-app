@@ -23,10 +23,12 @@ from aiogram.utils.media_group import MediaGroupBuilder
 from dotenv import load_dotenv
 from fastapi import HTTPException
 from sqlalchemy import (
+    delete,
     select,
     text,
     update,
 )
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from conn_to_story import (
@@ -56,6 +58,7 @@ from app.db.base import Base
 # not referenced inside db_com itself, so the noqa keeps ruff from stripping them.
 from app.db.models import (  # noqa: F401
     Payment,
+    ProcessedPayment,
     Subscription,
     TelegramStarsPayment,
     User,
@@ -2669,6 +2672,42 @@ async def is_payment_processed(inv_id: str) -> bool:
         except Exception as e:
             logger.error(f"Ошибка проверки идемпотентности платежа {inv_id}: {e}")
             return False
+
+
+async def claim_payment(inv_id: str) -> bool:
+    """Атомарно «застолбить» inv_id для обработки (идемпотентность вебхуков, anti-TOCTOU).
+
+    Возвращает True, если ЭТОТ вызов выиграл claim (первым вставил строку), и False, если inv_id
+    уже застолблён (конкурентный/повторный вебхук). PRIMARY KEY на processed_payments.inv_id +
+    `INSERT ... ON CONFLICT DO NOTHING` делают это безгоночным — закрывают check-then-act окно
+    is_payment_processed, из-за которого два одновременных одинаковых вебхука могли зачислить дважды.
+    """
+    if not inv_id:
+        return False
+    async with AsyncSession(engine) as session:
+        stmt = (
+            pg_insert(ProcessedPayment)
+            .values(inv_id=str(inv_id))
+            .on_conflict_do_nothing(index_elements=["inv_id"])
+        )
+        result = await session.execute(stmt)
+        await session.commit()
+        return result.rowcount == 1
+
+
+async def release_payment_claim(inv_id: str) -> None:
+    """Снять claim, чтобы повторная доставка могла попробовать снова.
+
+    Вызывается, если активация упала ПОСЛЕ успешного claim — иначе платёж остался бы помеченным
+    обработанным, но без выданной подписки.
+    """
+    if not inv_id:
+        return
+    async with AsyncSession(engine) as session:
+        await session.execute(
+            delete(ProcessedPayment).where(ProcessedPayment.inv_id == str(inv_id))
+        )
+        await session.commit()
 
 
 # Subscription read functions moved to app/repositories/subscription_repo.py (Phase 1, Slice 7);

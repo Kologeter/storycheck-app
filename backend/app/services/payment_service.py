@@ -29,8 +29,10 @@ from app.services.notification_service import manager
 from app.services.ton_service import verify_ton_transaction
 from db_com import (
     check_user_subscription,
+    claim_payment,
     handle_bot_blocked_error,
     is_payment_processed,
+    release_payment_claim,
     save_payment,
     select_user,
 )
@@ -388,6 +390,7 @@ async def handle_robokassa_webhook(request: Request):
     """
     Обрабатывает webhook от Robokassa (form-data)
     """
+    invid = None  # bound here so the except can release the claim if activation fails
     try:
         form_data = await request.form()
 
@@ -418,9 +421,14 @@ async def handle_robokassa_webhook(request: Request):
                 f"Подпись Robokassa успешно верифицирована для InvId={invid}, OutSum={out_sum}, UserId={shp_user_id}."
             )
 
-            # Идемпотентность: повторный вебхук с тем же InvId не должен дублировать зачисление
+            # Идемпотентность: уже сохранённый успешный платёж (бэкстоп, в т.ч. для старых данных).
             if await is_payment_processed(invid):
                 logger.info(f"Robokassa InvId={invid} уже обработан — пропускаем (идемпотентность)")
+                return PlainTextResponse(f"OK{invid}")
+
+            # Атомарно столбим InvId (anti-TOCTOU): конкурентный одинаковый вебхук не зачислит дважды.
+            if not await claim_payment(invid):
+                logger.info(f"Robokassa InvId={invid} обрабатывается конкурентно — пропускаем")
                 return PlainTextResponse(f"OK{invid}")
 
             # Получаем пользователя
@@ -511,6 +519,8 @@ async def handle_robokassa_webhook(request: Request):
 
     except Exception as e:
         logger.error(f"Ошибка при обработке вебхука Robokassa: {e}", exc_info=True)
+        # Снимаем claim, чтобы повторная доставка могла попробовать снова (если успели застолбить).
+        await release_payment_claim(invid)
         return PlainTextResponse("error", status_code=500)
 
 
