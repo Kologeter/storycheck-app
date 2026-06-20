@@ -23,13 +23,18 @@ test suite green.
   `core/` (pydantic-settings config, logging, Celery, Telegram `initData` verification),
   `schemas/`, `db/` (base, single engine/session, ORM models), `bot/` (one shared `Bot`),
   `providers/` (`StoryProvider` Protocol, `ProviderChain`, network-free `MockStoryProvider`),
-  `repositories/` (`user_repo`). An AST **import-graph guard** test keeps leaves acyclic.
+  `repositories/` (`user_repo`, `payment_repo`, `subscription_repo`), and pure `core/` utilities
+  `geo` (IP→country + client-IP) and `story_cache` (on-disk media cache). An AST **import-graph
+  guard** test keeps leaves acyclic.
 - **Observability:** Prometheus `/metrics` (per-handler HTTP metrics + domain counters for the
   provider chain and payment funnel).
 - **Security:** Telegram WebApp `initData` HMAC verification (`app/core/security.py`) — the
   root fix for the IDOR class of findings — with full unit tests.
-- **Testing:** `docker-compose.test.yml` (ephemeral Postgres + Redis) and a documented
-  integration workflow; frontend unit tests for the pricing logic; ~40 new backend unit tests.
+- **Testing:** `docker-compose.test.yml` (ephemeral Postgres + Redis); the **integration suite now
+  runs in CI** against a service Postgres (init_db seed + a `NullPool` test engine so the
+  multi-event-loop TestClient/repo tests are reliable), with coverage appended to the unit run —
+  unit gate `--cov-fail-under=25`, combined gate `28`. 144 backend unit + 21 real-DB integration
+  tests (concurrency, idempotency, repositories, routers); frontend Jest/RTL + build.
 
 ### Changed
 
@@ -43,6 +48,12 @@ test suite green.
   `app/services/payment_service.py` + `app/services/ton_service.py`, the aiogram `Dispatcher` in
   `app/bot/dispatcher.py`. `main.py` defines zero `@app` routes. Repositories cover
   user/subscription/payment; services cover subscription/story/notification/payment.
+- **Decomposed `db_com.py` (3885 → 3177 lines):** extracted every data-access function and pure
+  helper into the layered package — payment/user/trial/subscription data-access into the
+  repositories, and the geolocation + on-disk-cache helpers into `app/core/geo.py` /
+  `app/core/story_cache.py`. Each move is a re-export shim (identity-verified, `db_com.X is
+  module.X`); what remains in db_com is legacy orchestration (story fetch/send, bot messaging,
+  init/migrations), i.e. service-level code, not data access.
 
 ### Fixed
 
@@ -61,6 +72,21 @@ test suite green.
   - Centralised FX table with warn-on-unknown-currency; guarded `int(user_id)` on untrusted
     webhook payloads (→ 400); bounded the per-user circuit-breaker dicts; demoted full
     webhook-payload logs to `debug`.
+- **Adversarial-review follow-ups (a workflow re-audited the refactor; verified findings only):**
+  - **Payment claim leak** — webhook handlers released the idempotency claim unconditionally in
+    `except`, so a failure *after* the subscription grant committed could let a retry re-run a
+    partial grant. A `granted` flag now releases the claim only when the grant was not committed
+    (all five Robokassa/TON/Stars handlers).
+  - **IDOR fail-closed** — the telegram-stars `/result` (GET+POST) and `/status/{id}` reads now
+    require verified `initData` (`require_telegram_user`) instead of trusting a client `user_id`,
+    closing unauthenticated payment-record enumeration.
+  - Stripe create-payment-intent returned **500 instead of 422** on invalid input (the validation
+    handler passed non-JSON-serializable `ValidationError` context); fixed via `json.loads(e.json())`.
+  - Geo cache evicts the single oldest entry (FIFO) at capacity instead of clearing the whole map
+    (no more thundering-herd of lookups); CI coverage gate made non-bypassable (`set -e` +
+    independent unit-step gate); telegram router imports `celery_app` from `app.core.celery`.
+  - Removed three unrepairable/superseded legacy test modules (patched `main.*` symbols that moved
+    in the split); replaced the payment one with arch-aligned endpoint tests.
 
 ### Security
 
