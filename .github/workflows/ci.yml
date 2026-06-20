@@ -42,7 +42,7 @@ jobs:
         # Coverage floor (regression guard). The global % is held down by the untested legacy
         # scrapers (storynavigationapi/tasks/db_com); the new app/ package is well-covered.
         # Integration tests (real Postgres) are excluded here — they run via docker-compose.test.yml.
-        run: pytest -q --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=24
+        run: pytest -q --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=25
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
