@@ -3,13 +3,10 @@ import datetime  # Added for time calculation
 import os
 import random
 
-from aiogram import Dispatcher
 from aiogram.types import Update
 from dotenv import load_dotenv
 
 # Предполагается, что bot_handlers.py будет создан и будет содержать router
-from bot_handlers import create_router
-
 # ИСПРАВЛЕНО: Избегаем циклических импортов, используя отдельный файл конфигурации
 from celery_config import celery_app
 from constants import ADMIN_IDS, PRIMARY_ADMIN_ID  # Import admin config
@@ -22,23 +19,18 @@ from db_com import (
 from logger_config import logger
 
 # Импортируем роутер stars для обработки платежей
-from stars import router as stars_router
 
 load_dotenv()
 
+from app.bot.dispatcher import build_dispatcher
 from app.bot.instance import get_bot
 
 # Single shared Bot instance (Phase 1, Slice 6) — was a separate Bot(token=API_TOKEN).
 bot = get_bot()
 
-# Инициализация Dispatcher для задач Celery
-# Если используете FSM и хранилище не MemoryStorage, его нужно указать здесь, например:
-# from aiogram.fsm.storage.redis import RedisStorage
-# storage = RedisStorage.from_url(os.getenv('REDIS_FSM_URL', 'redis://localhost:6379/1'))
-# dp = Dispatcher(storage=storage)
-dp = Dispatcher()  # Для начала без FSM storage, если не используется или используется MemoryStorage
-dp.include_router(create_router())
-dp.include_router(stars_router)  # Регистрируем роутер из bot_handlers.py
+# Инициализация Dispatcher для задач Celery (отдельный процесс — свой Dispatcher, R4).
+# Build moved to app/bot/dispatcher.py (Phase 1); called once per process.
+dp = build_dispatcher()
 
 # Настройка логирования Celery - БОЛЬШЕ НЕ НУЖНА, ТАК КАК CELERY ИСПОЛЬЗУЕТ НАШ ГЛАВНЫЙ ЛОГГЕР
 # @after_setup_logger.connect

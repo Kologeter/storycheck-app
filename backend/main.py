@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 
 # from starlette.requests import Request # Request is already imported from fastapi
 import stripe  # Добавляем Stripe SDK
-from aiogram import Dispatcher  # Убрали Router отсюда, если он полностью в bot_handlers
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -36,8 +35,6 @@ from app.api.deps import (  # noqa: F401
 )
 
 # Импортируем router из нового файла bot_handlers.py
-from bot_handlers import create_router
-
 # ИСПРАВЛЕНО: Импорт Celery из отдельного файла для избежания циклических импортов
 from celery_config import celery_app
 from constants import SITE_URL
@@ -47,7 +44,6 @@ from db_com import (
 from logger_config import logger
 
 # Импортируем роутер stars для обработки платежей
-from stars import router as stars_router
 
 
 def convert_stars_to_usd(stars_amount: int) -> float:
@@ -125,19 +121,13 @@ logging.getLogger("websockets").setLevel(logging.WARNING)
 LOG_LEVEL = os.getenv("LOG_LEVEL", "DEBUG").upper()
 logging.getLogger("app_logger").setLevel(LOG_LEVEL)
 
+from app.bot.dispatcher import build_dispatcher
 from app.bot.instance import get_bot
 
 # Single shared Bot instance (Phase 1, Slice 6) — was Bot(token=API_TOKEN).
 bot = get_bot()
-# router = Router() # ЭТОТ router ТЕПЕРЬ В bot_handlers.py
-dp = Dispatcher()
-
-# Все хендлеры @router.message(...) должны быть перенесены в bot_handlers.py
-# @router.message(Command("start")) ... и т.д. - УДАЛИТЬ ИЗ MAIN.PY
-
-# Включаем импортированные роутеры в главный Dispatcher
-dp.include_router(create_router())
-dp.include_router(stars_router)
+# Dispatcher build (router includes) moved to app/bot/dispatcher.py (Phase 1) — one per process.
+dp = build_dispatcher()
 
 DB_HOST = str(os.getenv("HOST"))
 DB_PORT = str(os.getenv("PORT"))
