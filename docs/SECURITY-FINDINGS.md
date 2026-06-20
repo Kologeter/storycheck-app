@@ -19,13 +19,18 @@ items below. Each landed behind CI with a regression test where testable; paymen
 were behaviour-preserving and verified against a real Postgres (`docker-compose.test.yml`).
 
 **Architecture (Phase 1):** `main.py` decomposed 3531 → ~430 lines into a layered `app/` package
-(core / schemas / db / bot / providers / repositories / services / api with 9 router modules); the
-aiogram Dispatcher and every route extracted; `pydantic-settings` config.
+(core / schemas / db / bot / providers / repositories / services / api with 8 router modules); the
+aiogram Dispatcher and every route extracted; `pydantic-settings` config. `db_com.py` further
+decomposed 3885 → ~3177 lines — all data-access + pure helpers moved into the repositories and the
+`app/core/{geo,story_cache}.py` modules behind identity-verified re-export shims.
 
 **Correctness & concurrency (Phase 2):**
 
 | Finding (was open) | Sev | Fix |
 |---|---|---|
+| **IDOR** on `/api/user/subscription-status`, telegram-stars `/result`,`/status/{id}` | HIGH | initData HMAC verification wired in: subscription-status enforces a client `user_id` match when initData is present (PR #16); the payment-record reads are **fail-closed** via `require_telegram_user` (PR #22) — closes unauthenticated enumeration |
+| Payment claim leak (claim released after a committed grant → retry re-runs it) | HIGH | `granted` flag gates `release_payment_claim` in all five Robokassa/TON/Stars handlers (PR #22) |
+| Stripe create-payment-intent returned 500 (not 422) on invalid input | MED | non-JSON-serializable `ValidationError` ctx → `json.loads(e.json())` (PR #26) |
 | `is_payment_processed` check-then-insert (TOCTOU) | HIGH | Atomic `claim_payment` — new `processed_payments` table, `INSERT … ON CONFLICT DO NOTHING` + release-on-failure, in both Robokassa handlers (PR #13) |
 | TON & Telegram-Stars webhooks lack idempotency | MED | Same `claim_payment` on `transaction_id` / `telegram_payment_charge_id` (PR #14) |
 | Subscription/trial read-modify-write races | HIGH | Atomic `UPDATE … WHERE … RETURNING` for trial-decrement + notify-toggle (PR #8) |
@@ -36,14 +41,12 @@ aiogram Dispatcher and every route extracted; `pydantic-settings` config.
 | Full webhook payloads logged at info | LOW | Demoted to debug (PR #7) |
 | Session leaks / `parse_user_stories` / `/api/debug/headers` | — | Confirmed already closed |
 
-**Tests (Phase 3):** coverage gate + Codecov badge; backend service unit tests + real-DB
-concurrency/idempotency integration tests; frontend Jest/RTL now runs in CI.
+**Tests (Phase 3):** coverage gate + Codecov badge; backend service unit tests; the **real-DB
+integration suite (concurrency, idempotency, repositories, routers) now runs in CI** against a
+service Postgres; frontend Jest/RTL runs in CI. 144 unit + 21 integration green.
 
 ### Still open (need a decision / runtime conditions)
 
-- **IDOR** on `/api/user/subscription-status` & telegram-stars `/result`,`/status/{id}` — the
-  `require_telegram_user` (initData HMAC) dependency exists, but enabling it breaks the current
-  frontend (it doesn't send `initData` yet).
 - `reset_trial_notify_attempts()` never called — product decision (free trial after a sub expires?).
 - TON `boc` → `hash` mismatch — needs wiring + a test against a real wallet.
 - `SimpleRateLimiter` per-process / `init_db` transaction / `ProxyManager` locks — infra (Redis) or
