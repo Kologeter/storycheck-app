@@ -118,6 +118,13 @@ def test_payment_webhook_dispatcher_rejects_bad_ip(client):
     assert resp.status_code == 400
 
 
+def test_telegram_webhook_rejects_untrusted_ip(client):
+    """telegram router mounted: /api/webhook rejects an unparseable client IP (400) up front."""
+    resp = client.post("/api/webhook", json={})
+    assert resp.status_code == 400
+    assert resp.json() == {"ok": False}
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):
