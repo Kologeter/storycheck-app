@@ -112,6 +112,12 @@ def test_stars_result_requires_params(client):
     assert client.get("/api/payment/telegram-stars/result").status_code == 400
 
 
+def test_payment_webhook_dispatcher_rejects_bad_ip(client):
+    """payments router mounted: the unified /api/payment/webhook dispatcher rejects an unparseable IP (400)."""
+    resp = client.post("/api/payment/webhook", json={})
+    assert resp.status_code == 400
+
+
 def test_payment_ws_connect_and_disconnect(client):
     """payments_ws router mounted: the connect/disconnect lifecycle runs (no client receive)."""
     with client.websocket_connect("/ws/payment/777"):

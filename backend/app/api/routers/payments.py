@@ -50,6 +50,10 @@ from app.services.notification_service import manager
 from app.services.payment_service import (
     activate_subscription_for_stars_payment,
     activate_subscription_for_ton_payment,
+    handle_robokassa_webhook,
+    handle_stripe_webhook,
+    handle_telegram_payment_webhook,
+    handle_telegram_stars_webhook,
     handle_ton_webhook,
     notify_admins_payment_failed,
 )
@@ -1293,3 +1297,103 @@ async def telegram_stars_payment_result_post(request: Request):
     except Exception as e:
         logger.error(f"Ошибка получения результата Telegram Stars платежа (POST): {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.post("/api/payment/webhook")
+async def payment_webhook(request: Request):
+    client_ip = request.headers.get("X-Forwarded-For", request.client.host)
+    content_type = request.headers.get("Content-Type", "")
+    stripe_signature = request.headers.get("Stripe-Signature")
+    user_agent = request.headers.get("User-Agent", "")
+
+    logger.info(
+        f"Получен webhook payment от IP: {client_ip}, Content-Type: {content_type}, Stripe-Signature: {'есть' if stripe_signature else 'нет'}, User-Agent: {user_agent}"
+    )
+
+    # Определяем тип webhook
+    is_robokassa = "application/x-www-form-urlencoded" in content_type
+    is_stripe = stripe_signature is not None
+    is_ton = "ton" in user_agent.lower() or "ton-connect" in user_agent.lower()
+    is_telegram_stars = False
+    is_telegram = not is_robokassa and not is_stripe and not is_ton
+
+    # Проверяем, является ли это Telegram Stars webhook
+    if is_telegram:
+        try:
+            update_json = await request.json()
+            if "pre_checkout_query" in update_json or (
+                "message" in update_json and "successful_payment" in update_json.get("message", {})
+            ):
+                is_telegram_stars = True
+                is_telegram = False
+        except Exception:
+            pass  # Если не удалось парсить JSON, продолжаем как обычный Telegram webhook
+
+    # Выбираем соответствующий белый список IP
+    if is_robokassa:
+        white_list = settings().robokassa_ip_whitelist
+    elif is_stripe:
+        # Для Stripe не проверяем IP, так как они используют подпись
+        white_list = None
+    elif is_ton:
+        # Для TON не проверяем IP, так как используем подпись транзакции
+        white_list = None
+    elif is_telegram_stars:
+        white_list = settings().white_list_ips  # Telegram Stars
+    else:
+        white_list = settings().white_list_ips  # Telegram
+
+    # Проверяем IP если это не Stripe и не TON
+    if white_list is not None:
+        try:
+            client_ip_obj = ipaddress.ip_address(client_ip)
+            if is_robokassa:
+                # Для Robokassa проверяем точное соответствие IP
+                if str(client_ip_obj) not in white_list:
+                    logger.warning(
+                        f"Ненадёжный IP {client_ip_obj} не в белом списке Robokassa {white_list}"
+                    )
+                    return PlainTextResponse("bad request", status_code=403)
+            else:
+                # Для Telegram проверяем подсети
+                if not any(
+                    client_ip_obj in ipaddress.ip_network(ip_net, strict=False)
+                    for ip_net in white_list
+                ):
+                    logger.warning(
+                        f"Ненадёжный IP {client_ip_obj} не в белом списке Telegram {white_list}"
+                    )
+                    return JSONResponse(status_code=403, content={"ok": False})
+        except ValueError:
+            logger.warning(f"Некорректный IP адрес: {client_ip}")
+            return (
+                JSONResponse(status_code=400, content={"ok": False})
+                if not is_robokassa
+                else PlainTextResponse("bad request", status_code=400)
+            )
+
+    # Обработка данных в зависимости от типа webhook
+    if is_stripe:
+        logger.info("Обработка webhook от Stripe")
+        return await handle_stripe_webhook(request)
+    elif is_robokassa:
+        logger.info("Обработка webhook от Robokassa (form-data)")
+        return await handle_robokassa_webhook(request)
+    elif is_ton:
+        logger.info("Обработка webhook от TON Connect")
+        return await handle_ton_webhook(request)
+    elif is_telegram_stars:
+        logger.info("Обработка webhook от Telegram Stars")
+        return await handle_telegram_stars_webhook(update_json)
+    else:
+        logger.info("Обработка webhook от Telegram (JSON)")
+        try:
+            if "update_json" not in locals():
+                update_json = await request.json()
+            logger.info(f"Получен вебхук оплаты от Telegram: {update_json}")
+        except Exception as e:
+            logger.error(f"Ошибка парсинга JSON: {e}")
+            return JSONResponse(status_code=400, content={"ok": False, "error": "Invalid JSON"})
+
+        # Обработка Telegram данных после успешного парсинга JSON
+        return await handle_telegram_payment_webhook(update_json)
