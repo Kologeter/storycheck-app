@@ -10,6 +10,20 @@ jobs:
   backend:
     name: Backend — lint, types & tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     defaults:
       run:
         working-directory: backend
@@ -39,10 +53,28 @@ jobs:
         run: mypy .
 
       - name: Unit tests with coverage
-        # Coverage floor (regression guard). The global % is held down by the untested legacy
-        # scrapers (storynavigationapi/tasks/db_com); the new app/ package is well-covered.
-        # Integration tests (real Postgres) are excluded here — they run via docker-compose.test.yml.
-        run: pytest -q --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=25
+        run: pytest -q --cov=. --cov-report=term-missing
+
+      - name: Integration tests with coverage (real Postgres)
+        # init_db creates the tables (incl. processed_payments) + seeds subscriptions, then the
+        # *_integration.py suite runs against the service Postgres (NullPool under TESTING keeps
+        # the multi-event-loop tests reliable). Coverage is appended to the unit run; the gate is
+        # applied on the combined total here.
+        env:
+          TESTING: '1'
+          HOST: localhost
+          PORT: '55432'
+          USER: test
+          PASSWORD: test
+          DATABASE: test
+          REDIS_PASSWORD: test_password
+          API_TOKEN: '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+          SITE_URL: 'https://test.example.com'
+          STARS_PRICE: '100'
+        run: |
+          python -c "import asyncio; from db_com import init_db; asyncio.run(init_db())"
+          pytest tests/*_integration.py -m integration \
+            --cov=. --cov-append --cov-report=xml --cov-report=term-missing --cov-fail-under=28
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
