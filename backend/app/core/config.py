@@ -227,6 +227,12 @@ class Settings(BaseSettings):
         return [x.strip() for x in self.configured_ip_whitelist_raw.split(",") if x.strip()]
 
     @property
+    def white_list_ips(self) -> list[str]:
+        # Verbatim of main.py's `os.getenv("WHITE_LIST_IPS", "").split(",")`: an empty value
+        # yields [""] (not []), which the webhook IP check relies on — keep it byte-for-byte.
+        return self.configured_ip_whitelist_raw.split(",")
+
+    @property
     def database_url(self) -> str:
         return (
             f"postgresql+asyncpg://{self.db_user}:{self.db_password}"
