@@ -2439,136 +2439,17 @@ async def get_story_by_schedule_from_storyviewer(users_with_notify: list[User]) 
                 await session.commit()
 
 
-async def update_user_stories_async(user_id: int, resp: dict[str, Any]) -> None:
-    """
-    Функция принимает user_id (Telegram ID) и ответ от API storyviewer.
-    Извлекает идентификаторы историй из ответа и обновляет поле stories_id
-    для соответствующего пользователя в базе данных.
-    """
-    async with AsyncSession(engine) as session:
-        # async def do_update(session: AsyncSession):
-        user_info = resp.get("user_info")
-        if not user_info:
-            print("Нет информации о пользователе в ответе.")
-            return
-
-        # Находим пользователя по telegram_id
-        result = await session.execute(select(User).where(User.telegram_id == user_id))
-        user = result.scalars().first()
-        if not user:
-            print(f"Пользователь с telegram_id {user_id} не найден.")
-            return
-
-        # Извлекаем идентификаторы историй из ответа API
-        stories = resp.get("stories", [])
-        stories = stories or []  # Добавлено: если stories == None, делаем пустой список
-        story_ids = [story.get("id") for story in stories if story.get("id")]
-        if not story_ids:
-            print("Истории не найдены в ответе.")
-            return
-
-        # Объединяем идентификаторы в одну строку через ';'
-        user.stories_id = ";".join(story_ids)
-
-        await session.commit()
-        username = user_info.get("username", "неизвестно")
-        print(
-            f"Обновлены истории для пользователя telegram_id {user_id}. "
-            f"Новые истории для {username}: {story_ids}"
-        )
-
-        # Код завершен успешно
-        # await do_update(session)
-        # except Exception as e:
-        #     await session.rollback()
-        #     print(f"Ошибка обновления пользователя: {e}")
-
-
-async def get_searched_username_by_user_id(user_id: int) -> list[str]:
-    """
-    Получает список искомых username для данного user_id.
-    """
-    async with AsyncSession(engine) as session:
-        user = await select_user(user_id, session)
-
-        if user and user.searched_username:
-            return [u for u in user.searched_username.split(";") if u.strip()]
-        return []
-
-
-async def clear_searched_usernames(user_id: int, username: str):
-    """
-    Удаляет указанный username из списка searched_username для данного user_id.
-    """
-    async with AsyncSession(engine) as session:
-        user = await select_user(user_id, session)
-        if user is not None and user.searched_username:
-            usernames = [
-                u for u in user.searched_username.split(";") if u.strip() and u.strip() != username
-            ]
-            user.searched_username = ";".join(usernames) + (";" if usernames else "")
-            session.add(user)
-            await session.commit()
-            logger.info(f"Удалён username '{username}' из searched_username пользователя {user_id}")
-            return True
-        else:
-            logger.warning(
-                f"Пользователь {user_id} не найден или список пуст для удаления username '{username}'"
-            )
-            return False
-
-
-async def get_trial_notify_attempts(user_id: int) -> int:
-    async with AsyncSession(engine) as session:
-        user = await select_user(user_id, session)
-        if user is not None:
-            return user.trial_notify_attempts or 0
-        return 0
-
-
-async def decrement_trial_notify_attempts(user_id: int) -> dict:
-    """
-    Атомарно уменьшает количество пробных попыток уведомлений на 1 (если их > 0).
-
-    Использует `UPDATE ... WHERE trial_notify_attempts > 0 ... RETURNING` — декремент считается
-    в БД, без read-modify-write гонки (две параллельные рассылки больше не «теряют» декремент).
-    """
-    async with AsyncSession(engine) as session:
-        result = await session.execute(
-            update(User)
-            .where(User.telegram_id == user_id, User.trial_notify_attempts > 0)
-            .values(trial_notify_attempts=User.trial_notify_attempts - 1)
-            .returning(User.trial_notify_attempts, User.language_code)
-        )
-        row = result.first()
-        await session.commit()
-
-        if row is not None:
-            remaining, language_code = row
-            return {
-                "remaining_attempts": remaining,
-                "just_expired": remaining == 0,
-                "user_language": language_code or "en",
-            }
-
-        # Декремента не было (попыток уже 0 или пользователь не найден) — берём язык для сообщения.
-        # Свежая сессия: не переиспользуем закоммиченную (избегаем чтения в окне после commit).
-        user = await select_user(user_id)
-        return {
-            "remaining_attempts": 0,
-            "just_expired": False,
-            "user_language": (user.language_code or "en") if user else "en",
-        }
-
-
-async def reset_trial_notify_attempts(user_id: int, value: int = 3):
-    async with AsyncSession(engine) as session:
-        user = await select_user(user_id, session)
-        if user is not None:
-            user.trial_notify_attempts = value
-            await session.commit()
-            return user.trial_notify_attempts
-        return 0
+# Searched-username list + trial-attempt counters moved to app/repositories/user_repo.py
+# (Phase 1 split); re-exported here so existing call sites keep working. The notification
+# orchestration (process_trial_attempts_safely / _process_trial_attempts_logic) stays below.
+from app.repositories.user_repo import (  # noqa: F401
+    clear_searched_usernames,
+    decrement_trial_notify_attempts,
+    get_searched_username_by_user_id,
+    get_trial_notify_attempts,
+    reset_trial_notify_attempts,
+    update_user_stories_async,
+)
 
 
 async def process_trial_attempts_safely(
