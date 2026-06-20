@@ -714,9 +714,12 @@ async def create_stripe_payment_intent(request: Request):
         payment_data = CreateStripePayment(**raw_data)
     except ValidationError as e:
         logger.error(f"Ошибка валидации платежных данных Stripe: {e.errors()}")
+        # json.loads(e.json()) yields JSON-safe error dicts. Passing e.errors() directly 500s:
+        # its 'ctx' holds the raw ValueError, which the JSON encoder can't serialize.
         raise HTTPException(
-            status_code=422, detail={"message": "Validation error", "errors": e.errors()}
-        )
+            status_code=422,
+            detail={"message": "Validation error", "errors": json.loads(e.json())},
+        ) from e
     except Exception as e:
         logger.error(f"Ошибка обработки запроса платежа Stripe: {e}")
         raise HTTPException(status_code=400, detail="Invalid request data")
