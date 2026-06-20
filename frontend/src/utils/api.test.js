@@ -45,11 +45,14 @@ describe('api helper', () => {
     expect(opts.headers['Content-Type']).toBe('application/json');
   });
 
-  test('apiFetch passes absolute URLs through untouched', async () => {
-    global.window.Telegram = undefined;
+  test('apiFetch passes absolute URLs through and never leaks initData to a third party', async () => {
+    global.window.Telegram = { WebApp: { initData: 'signed-data' } };
     const fetchMock = mockFetch({ ok: true });
     await apiFetch('https://ipapi.co/json/');
-    expect(fetchMock.mock.calls[0][0]).toBe('https://ipapi.co/json/');
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://ipapi.co/json/');
+    // Security: the signed initData must NOT be sent to an absolute (possibly third-party) URL.
+    expect(opts.headers['X-Telegram-Init-Data']).toBeUndefined();
   });
 
   test('apiJson parses JSON on success and throws on non-OK', async () => {

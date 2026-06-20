@@ -5,6 +5,7 @@ import { Button, Card, message } from 'antd';
 
 // Утилиты
 import logger from '../utils/logger';
+import { apiFetch } from '../utils/api';
 
 function Payment() {
   const { t } = useTranslation();
@@ -169,7 +170,7 @@ function Payment() {
 
         logger.log('💰 Payment.jsx: Загружаем цены для пользователя:', userId);
 
-        const response = await fetch(`/api/subscription/price/user?t=${Date.now()}`, {
+        const response = await apiFetch(`/api/subscription/price/user?t=${Date.now()}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -384,7 +385,7 @@ function Payment() {
       // Запускаем диагностику параметров
       diagnoseRobokassaIssues(paymentRequestData, subscriptionPrices);
 
-      const response = await fetch('/api/payment/robokassa/create', {
+      const response = await apiFetch('/api/payment/robokassa/create', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

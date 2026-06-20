@@ -29,7 +29,9 @@ function isAbsolute(path) {
 export function apiFetch(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   const initData = telegramInitData();
-  if (initData) headers['X-Telegram-Init-Data'] = initData;
+  // Only attach the signed initData to OUR backend (relative paths). Never send it to an
+  // absolute URL — that could be a third party (e.g. ipapi.co) and would leak the signature.
+  if (initData && !isAbsolute(path)) headers['X-Telegram-Init-Data'] = initData;
   const url = isAbsolute(path) ? path : `${API_BASE}${path}`;
   return fetch(url, { ...options, headers });
 }
