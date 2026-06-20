@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -2935,29 +2935,13 @@ async def _migrate_existing_subscriptions_safe(session):
         logger.warning(f"Не удалось обновить существующие подписки: {e}")
 
 
-async def get_users_with_expiring_subscription(days_before_expiry: int = 1) -> list[User]:
-    """
-    Получает список пользователей, у которых подписка заканчивается через указанное количество дней.
-    """
-    logger.info(f"Поиск пользователей с подпиской, истекающей через {days_before_expiry} дн.")
-
-    async with AsyncSession(engine) as session:
-        # Вычисляем дату на завтра (или через days_before_expiry дней)
-        target_date = datetime.utcnow() + timedelta(days=days_before_expiry)
-
-        # Ищем пользователей, у которых подписка заканчивается в целевую дату
-        # Используем диапазон: начало целевого дня до конца целевого дня
-        start_of_target_day = target_date.replace(hour=0, minute=0, second=0, microsecond=0)
-        end_of_target_day = start_of_target_day + timedelta(days=1)
-
-        stmt = select(User).where(User.subscription.between(start_of_target_day, end_of_target_day))
-        result = await session.execute(stmt)
-        users = result.scalars().all()
-
-        logger.info(
-            f"Найдено {len(users)} пользователей с подпиской, истекающей через {days_before_expiry} дн."
-        )
-        return list(users)
+# Expiry query + subscription value helpers moved to app/repositories/subscription_repo.py
+# (Phase 1 split); re-exported here so existing call sites keep working.
+from app.repositories.subscription_repo import (  # noqa: F401
+    get_users_with_expiring_subscription,
+    is_subscription_expired,
+    subscription_to_datetime,
+)
 
 
 async def migrate_to_ip_pricing_on_startup():
@@ -3400,38 +3384,6 @@ async def get_subscription_for_user(user_id: int, request_headers: dict = None) 
             logger.error(f"❌ Не найдена ни одна подписка для пользователя {user_id}")
 
         return default_subscription
-
-
-# ====================
-#  Вспомогательные utils для подписки
-# ====================
-
-
-def subscription_to_datetime(sub) -> datetime | None:
-    """Преобразует значение subscription (datetime | str | None) в datetime или None."""
-    if isinstance(sub, datetime):
-        return sub
-    if isinstance(sub, str):
-        # ISO-8601 сначала
-        try:
-            return datetime.fromisoformat(sub)
-        except ValueError:
-            pass
-        # Популярные SQL-форматы
-        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f"):
-            try:
-                return datetime.strptime(sub, fmt)
-            except ValueError:
-                continue
-    return None
-
-
-def is_subscription_expired(sub) -> bool:
-    """True, если подписка отсутствует или уже истекла."""
-    dt = subscription_to_datetime(sub)
-    if dt is None:
-        return True
-    return dt < datetime.utcnow()
 
 
 async def validate_url_for_telegram(url: str, media_type: str) -> bool:
