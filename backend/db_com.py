@@ -6,7 +6,6 @@ import json
 import os
 import random
 import tempfile
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -49,6 +48,21 @@ bot = get_bot()
 # Declarative base, async engine and ORM models moved to app/db/* (Phase 1, Slice 5).
 # Imported back here so existing db_com call sites — and the migrate_db.py ops script
 # (from db_com import AsyncSession, User, engine, logger, select) — keep working unchanged.
+# Media disk cache utilities moved to app/core/story_cache.py (Phase 1 split): the config
+# constants are re-imported (db_com's story-send orchestration still references them) and the
+# helpers re-exported so existing call sites keep working.
+from app.core.story_cache import (  # noqa: F401
+    STORY_CACHE_DIR,
+    STORY_CACHE_ENABLED,
+    STORY_CACHE_MAX_SIZE_MB,
+    STORY_CACHE_PURGE_INTERVAL_SEC,
+    STORY_CACHE_TTL_SECONDS,
+    build_story_cache_path,
+    ensure_story_cache_dir,
+    get_dir_size_bytes,
+    is_story_cache_valid,
+    purge_story_cache_if_needed,
+)
 from app.db.base import Base
 
 # These names are re-exported for external consumers (bot_handlers/tasks/migrate_db); some are
@@ -63,101 +77,8 @@ from app.db.models import (  # noqa: F401
 )
 from app.db.session import engine
 
-# ----------------------------
-# Media disk cache utilities
-# ----------------------------
-STORY_CACHE_ENABLED = os.getenv("STORY_CACHE_ENABLED", "true").lower() == "true"
-STORY_CACHE_DIR = os.getenv("STORY_CACHE_DIR", "/tmp/story_cache")
-STORY_CACHE_TTL_SECONDS = int(os.getenv("STORY_CACHE_TTL_SECONDS", "86400"))  # 1 day
-STORY_CACHE_MAX_SIZE_MB = int(os.getenv("STORY_CACHE_MAX_SIZE_MB", "1024"))  # 1 GB
-STORY_CACHE_PURGE_INTERVAL_SEC = int(os.getenv("STORY_CACHE_PURGE_INTERVAL_SEC", "1800"))  # 30 min
-_story_cache_last_purge_ts = 0
-
 # Telegram file_id cache settings
 TG_FILE_ID_TTL_SECONDS = int(os.getenv("TG_FILE_ID_TTL_SECONDS", "604800"))  # 7 days
-
-
-def ensure_story_cache_dir() -> str:
-    try:
-        os.makedirs(STORY_CACHE_DIR, exist_ok=True)
-    except Exception as e:
-        logger.warning(f"Не удалось создать каталог кэша сторис '{STORY_CACHE_DIR}': {e}")
-    return STORY_CACHE_DIR
-
-
-def build_story_cache_path(source_url: str, media_type: str) -> str:
-    ext = ".jpg" if media_type == "image" else ".mp4"
-    url_hash = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
-    cache_dir = ensure_story_cache_dir()
-    return os.path.join(cache_dir, f"{url_hash}{ext}")
-
-
-def is_story_cache_valid(path: str) -> bool:
-    try:
-        st = os.stat(path)
-        if st.st_size <= 0:
-            return False
-        age = time.time() - st.st_mtime
-        return age <= STORY_CACHE_TTL_SECONDS
-    except Exception:
-        return False
-
-
-def get_dir_size_bytes(path: str) -> int:
-    total = 0
-    for root, _, files in os.walk(path):
-        for name in files:
-            fp = os.path.join(root, name)
-            try:
-                total += os.path.getsize(fp)
-            except Exception:
-                pass
-    return total
-
-
-def purge_story_cache_if_needed(force: bool = False) -> None:
-    global _story_cache_last_purge_ts
-    if not STORY_CACHE_ENABLED:
-        return
-    now = time.time()
-    if not force and (now - _story_cache_last_purge_ts) < STORY_CACHE_PURGE_INTERVAL_SEC:
-        return
-    _story_cache_last_purge_ts = now
-
-    cache_dir = ensure_story_cache_dir()
-    try:
-        # Удаляем просроченные файлы
-        for name in os.listdir(cache_dir):
-            fp = os.path.join(cache_dir, name)
-            try:
-                if not is_story_cache_valid(fp):
-                    os.remove(fp)
-            except Exception:
-                pass
-
-        # Проверяем общий размер и, если превышен, чистим самые старые
-        max_bytes = STORY_CACHE_MAX_SIZE_MB * 1024 * 1024
-        total_size = get_dir_size_bytes(cache_dir)
-        if total_size > max_bytes:
-            files = []
-            for name in os.listdir(cache_dir):
-                fp = os.path.join(cache_dir, name)
-                try:
-                    st = os.stat(fp)
-                    files.append((st.st_mtime, st.st_size, fp))
-                except Exception:
-                    pass
-            files.sort()  # старые сначала
-            for _, sz, fp in files:
-                try:
-                    os.remove(fp)
-                    total_size -= sz
-                    if total_size <= max_bytes:
-                        break
-                except Exception:
-                    pass
-    except Exception as e:
-        logger.warning(f"Ошибка очистки кэша сторис: {e}")
 
 
 # Geolocation + client-IP/country helpers moved to app/core/geo.py (Phase 1 split);
