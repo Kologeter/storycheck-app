@@ -268,7 +268,11 @@ async def handle_ton_webhook(request: Request):
             logger.error("Отсутствует user_id в payload TON")
             return JSONResponse(status_code=400, content={"error": "Missing user_id"})
 
-        user_id = int(user_id)
+        try:
+            user_id = int(user_id)
+        except (ValueError, TypeError):
+            logger.error(f"Некорректный user_id в payload TON: {user_id!r}")
+            return JSONResponse(status_code=400, content={"error": "Invalid user_id"})
         amount_in_ton = int(amount) / 1_000_000_000  # Конвертируем nanoTON в TON
 
         logger.info(
@@ -552,7 +556,11 @@ async def handle_stripe_webhook(request: Request):
                 logger.error(f"Отсутствует user_id в metadata PaymentIntent {payment_intent['id']}")
                 return PlainTextResponse("missing user_id", status_code=400)
 
-            user_id = int(user_id)
+            try:
+                user_id = int(user_id)
+            except (ValueError, TypeError):
+                logger.error(f"Некорректный user_id в metadata Stripe: {user_id!r}")
+                return PlainTextResponse("invalid user_id", status_code=400)
             amount = payment_intent["amount"]
             currency = payment_intent["currency"].upper()
             description = payment_intent["description"] or "StoryCheck Subscription"
@@ -650,7 +658,11 @@ async def handle_stripe_webhook(request: Request):
             user_id = payment_intent["metadata"].get("user_id")
 
             if user_id:
-                user_id = int(user_id)
+                try:
+                    user_id = int(user_id)
+                except (ValueError, TypeError):
+                    logger.error(f"Некорректный user_id в metadata Stripe (failed): {user_id!r}")
+                    return PlainTextResponse("invalid user_id", status_code=400)
                 amount = payment_intent["amount"] / 100  # Конвертируем обратно из центов
                 currency = payment_intent["currency"].upper()
                 payment_intent_id = payment_intent["id"]
