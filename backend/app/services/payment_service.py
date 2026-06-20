@@ -234,6 +234,7 @@ async def handle_ton_webhook(request: Request):
     """
     Обрабатывает webhook от TON Connect
     """
+    claim_key = None  # bound here so the except can release the claim if activation fails
     try:
         # Получаем JSON данные из запроса
         webhook_data = await request.json()
@@ -285,6 +286,13 @@ async def handle_ton_webhook(request: Request):
         if not await verify_ton_transaction(transaction_hash, amount_in_ton):
             logger.error(f"TON транзакция не прошла on-chain проверку: {transaction_hash}")
             return JSONResponse(status_code=400, content={"error": "TON transaction not verified"})
+
+        # Идемпотентность (anti-TOCTOU): атомарно столбим транзакцию перед активацией —
+        # повторный/конкурентный TON-вебхук не зачислит подписку дважды.
+        claim_key = transaction_id or transaction_hash
+        if not await claim_payment(claim_key):
+            logger.info(f"TON транзакция {claim_key} уже обрабатывается/обработана — пропускаем")
+            return JSONResponse(content={"status": "already_processed"})
 
         # Получаем пользователя
         user = await select_user(user_id)
@@ -383,6 +391,8 @@ async def handle_ton_webhook(request: Request):
 
     except Exception as e:
         logger.error(f"Ошибка при обработке TON webhook: {e}", exc_info=True)
+        # Снимаем claim, чтобы повторная доставка могла попробовать снова (если успели застолбить).
+        await release_payment_claim(claim_key)
         return JSONResponse(status_code=500, content={"error": "Internal server error"})
 
 
@@ -829,6 +839,14 @@ async def handle_telegram_stars_webhook(update_json: dict):
                 payment_id = payload_data.get("payment_id")
                 original_price = payload_data.get("original_price")
 
+                # Идемпотентность (anti-TOCTOU): атомарно столбим charge id — конкурентный/повторный
+                # successful_payment не активирует подписку дважды.
+                if not await claim_payment(telegram_charge_id):
+                    logger.info(
+                        f"Telegram Stars charge {telegram_charge_id} уже обработан — пропускаем"
+                    )
+                    return JSONResponse(content={"ok": True})
+
                 # Обновляем статус платежа
                 await update_telegram_stars_payment_status(
                     payment_id=payment_id,
@@ -844,6 +862,8 @@ async def handle_telegram_stars_webhook(update_json: dict):
 
             except Exception as e:
                 logger.error(f"Ошибка обработки successful_payment: {e}")
+                # Снимаем claim, чтобы повторная доставка могла попробовать снова.
+                await release_payment_claim(telegram_charge_id)
 
         return JSONResponse(content={"ok": True})
 

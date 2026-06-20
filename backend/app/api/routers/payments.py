@@ -413,6 +413,14 @@ async def telegram_stars_webhook(request: Request):
                     )
                     return JSONResponse(content={"ok": True})
 
+                # Идемпотентность (anti-TOCTOU): атомарно столбим charge id — конкурентный/повторный
+                # successful_payment не активирует подписку дважды.
+                if not await claim_payment(telegram_charge_id):
+                    logger.info(
+                        f"Telegram Stars charge {telegram_charge_id} уже обработан — пропускаем"
+                    )
+                    return JSONResponse(content={"ok": True})
+
                 # Обновляем статус платежа
                 await update_telegram_stars_payment_status(
                     payment_id=payment_id,
@@ -428,6 +436,8 @@ async def telegram_stars_webhook(request: Request):
 
             except Exception as e:
                 logger.error(f"Ошибка обработки successful_payment: {e}")
+                # Снимаем claim, чтобы повторная доставка могла попробовать снова.
+                await release_payment_claim(telegram_charge_id)
 
         return JSONResponse(content={"ok": True})
 
