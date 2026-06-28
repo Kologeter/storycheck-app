@@ -34,7 +34,7 @@ psycopg2-binary==2.9.10
 pydantic==2.10.6
 pydantic_core==2.27.2
 pydantic-settings==2.7.1
-pyee==12.1.1
+pyee==13.0.1
 pyparsing==3.2.3
 python-dotenv==1.0.1
 python-multipart==0.0.18
